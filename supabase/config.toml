@@ -11,5 +11,9 @@ verify_jwt = false
 [functions.push-test]
 verify_jwt = true
 
+# 静态站点代理，公开访问
+[functions.site]
+verify_jwt = false
+
 [storage]
 enabled = true

@@ -14,9 +14,21 @@
 
 ## 在线访问
 
-前端已托管在 GitHub Pages：<https://tssongwei.github.io/MyFamily/>
+国内可直连（腾讯云 CloudBase 静态托管，上海）：
+
+<https://anonymous-grouse-d7exbat4c6a3c08-1554544675.tcloudbaseapp.com/>
+
+GitHub Pages（国内可能需要代理）：
+
+<https://tssongwei.github.io/MyFamily/>
 
 后端使用 Supabase 项目 `vvzvxmeptvbjxzenhsbf`：数据库、Storage、Edge Functions 与定时推送均已部署。打开线上地址即可注册登录并写入真实数据。
+
+更新前端时，先确认本机已登录过 CloudBase CLI（`npx -p @cloudbase/cli tcb login`），然后执行：
+
+```bash
+bash scripts/deploy-cloudbase.sh
+```
 
 ---
 

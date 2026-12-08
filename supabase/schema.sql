@@ -1063,6 +1063,15 @@ revoke all on public.reminder_deliveries from anon, authenticated;
 grant all on public.reminder_deliveries to service_role;
 grant usage, select on sequence public.reminder_deliveries_id_seq to service_role;
 
+-- ---------- Storage: static site ----------
+-- 前端静态文件。公开桶，但 HTML 由 site Edge Function 代理输出，
+-- 因为 Storage 会把 HTML 以 text/plain 返回。
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('site', 'site', true, null, null)
+on conflict (id) do update
+set public = true;
+
 -- ---------- Storage: encrypted vault ----------
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

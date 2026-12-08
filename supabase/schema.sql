@@ -1047,6 +1047,17 @@ alter default privileges in schema public
 alter default privileges in schema public
   grant usage, select on sequences to authenticated;
 
+-- Edge Functions 以 service_role 身份读写（绕过 RLS，但仍需表级授权）。
+-- 定时推送函数会读取 push_bindings / notes / member_reminders / assets 等表。
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to service_role;
+alter default privileges in schema public
+  grant usage, select on sequences to service_role;
+
 -- 推送记录只给 service_role（Edge Function）使用，客户端不可见。
 revoke all on public.reminder_deliveries from anon, authenticated;
 grant all on public.reminder_deliveries to service_role;

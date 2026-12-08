@@ -720,10 +720,16 @@
 }
 .family-hero-photo--placeholder::after { display: none; }
 .family-photo-fallback {
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 24px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 28px; text-align: center;
 }
-.family-photo-fallback strong { font-family: var(--font-serif); font-size: 20px; font-weight: 600; color: var(--green); }
+.family-photo-fallback .avatar-group { padding-left: 12px; }
+.family-photo-fallback .avatar {
+  width: 46px; height: 46px; font-size: 15px;
+  border: 3px solid #fff;
+  box-shadow: 0 8px 20px -12px rgba(31, 41, 34, 0.5);
+}
+.family-photo-fallback strong { font-family: var(--font-serif); font-size: 22px; font-weight: 600; color: var(--green); }
 .family-photo-fallback small { color: var(--muted); font-size: 9px; }
 .family-hero-photo--placeholder .family-photo-note {
   color: var(--muted); border-color: var(--line); background: rgba(255, 255, 255, 0.62);
@@ -1291,6 +1297,7 @@
 .modal.push-settings { width: min(100%, 620px); }
 .push-member-list { display: flex; flex-direction: column; }
 .push-member { display: flex; align-items: center; gap: 9px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.push-member .avatar { width: 30px; height: 30px; font-size: 10px; }
 .push-member:last-child { border-bottom: 0; }
 .push-member-copy { display: flex; flex: none; width: 88px; min-width: 0; flex-direction: column; }
 .push-member-copy strong { overflow: hidden; color: var(--ink); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }

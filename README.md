@@ -12,6 +12,14 @@
 
 ---
 
+## 在线访问
+
+前端已托管在 GitHub Pages：<https://tssongwei.github.io/MyFamily/>
+
+后端使用 Supabase 项目 `vvzvxmeptvbjxzenhsbf`：数据库、Storage、Edge Functions 与定时推送均已部署。打开线上地址即可注册登录并写入真实数据。
+
+---
+
 ## 先看效果
 
 直接双击打开 `index.html` 即可，不需要安装依赖。

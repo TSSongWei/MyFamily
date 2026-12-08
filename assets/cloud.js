@@ -12,7 +12,10 @@
   const SUPABASE_URL = 'https://vvzvxmeptvbjxzenhsbf.supabase.co';
   // 可公开的 publishable key（等同于 anon key），不要在这里放 service_role。
   const SUPABASE_KEY = 'sb_publishable_f3-jQfnBCxBz_Unnzlh6XQ_FjuNGFeV';
+  // 优先加载仓库内 vendored 的 supabase-js（2.120.0, MIT），
+  // 避免国内访问 jsdelivr / unpkg 不稳定导致退回演示模式。
   const SDK_SOURCES = [
+    'assets/vendor/supabase-js.js',
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
     'https://unpkg.com/@supabase/supabase-js@2'
   ];

@@ -3210,6 +3210,9 @@
           '<button class="profile-menu-item" type="button" data-view="family">' + icon('users', 15) + '家庭设置</button>' +
           '<button class="profile-menu-item" type="button" data-action="open-index">' + icon('spark-index', 15) + '一键索引</button>' +
           '<button class="profile-menu-item" type="button" data-action="profile-storage">' + icon('cloud', 15) + '存储与加密</button>' +
+          ((window.FVCloud && window.FVCloud.isReady() && typeof window.FVCloud.canManageMembers === 'function' && window.FVCloud.canManageMembers())
+            ? '<button class="profile-menu-item" type="button" data-action="push-settings">' + icon('key', 15) + '微信推送</button>'
+            : '') +
           '<button class="profile-menu-item" type="button" data-action="demo-link" data-context="账户设置">' + icon('settings', 15) + '账户设置</button>' +
           (window.FVCloud && window.FVCloud.isReady()
             ? '<button class="profile-menu-item is-danger" type="button" data-cloud-signout>' + icon('logout', 15) + '退出登录</button>'

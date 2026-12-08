@@ -1,0 +1,281 @@
+# 家序 · Family Archive
+
+> 一家人的资料，找得到，才安心。
+
+一个移动端优先的家庭资料档案馆。它不搬运照片和视频，而是把散落在百度网盘、手机相册、加密空间和脑子里的资料，按 **成员 / 分类 / 有效期** 编成一套随时找得到的索引。
+
+本目录包含：
+
+1. **可直接打开的高保真交互原型**（纯 HTML / CSS / JS，无构建步骤）。
+2. **可部署的 Supabase 后端**：完整表结构、RLS、中文搜索、一键索引 RPC、5 分钟签名下载 Edge Function。
+3. **浏览器端 AES-256-GCM 加密上传 / 解密下载参考实现**。
+
+---
+
+## 先看效果
+
+直接双击打开 `index.html` 即可，不需要安装依赖。
+
+```text
+D:\git\ishop\MyFamily\index.html
+```
+
+建议用浏览器的手机模拟器（390 × 844）再走一遍：底部导航、全屏抽屉、底部弹出表单都已适配。演示照片来自 Unsplash，断网时会自动回退为分类色彩占位。
+
+> 当前页面使用虚构的「小满一家」演示数据，未连接真实 Supabase。UI 中涉及真实上传、下载、登录的按钮会以「演示模式」提示，具体接入方式见下方。
+
+---
+
+## 系统设计
+
+### 核心思路
+
+普通网盘解决「存」，家序解决「找」和「交接」：
+
+- **两种来源并存**：照片、视频、大文件保留百度网盘链接；证件、合同等敏感文件走浏览器本地加密包。
+- **三个检索维度**：归属人（谁的资料）、分类（是什么）、有效期（什么时候要用 / 会过期）。
+- **一键索引**：把「目录 + 链接 + 提取码 + 有效期」导出成 CSV 或 A4 打印册，老人也能照着找。
+- **生活与工作同库分区**：生活 / 工作两个空间共享一套权限，不混在一起。
+- **成长时间线**：照片和视频仍在网盘，这里负责把「第一次」串成故事。
+
+### 页面结构
+
+| 页面 | 解决的问题 | 关键交互 |
+| --- | --- | --- |
+| 总览 | 今天要找什么？有什么快到期？ | 全局搜索、分类捷径、最近归档、成长片段、加密空间用量、到期提醒 |
+| 资料库 | 按成员 / 分类 / 状态定位资料 | 全文搜索、生活/工作切换、成员 / 分类 / 有效期筛选、网格/列表切换 |
+| 成长时光 | 查看孩子成长，按时间回看 | 孩子切换、成长数据、里程碑时间线、网盘相册入口 |
+| 记事本 | 随手记、待办、个人重要提醒 | 纯文本 + ☐ 待办、全屏编辑器、标签、提醒时间、重要/置顶，重要项自动进首页「重要提醒」 |
+| 家庭设备 | 家电能否纳管、怎么纳管 | 按安防/环境/生活/影音分组的设备卡、在线状态、边界说明（Home Assistant 中转，不破解厂商接口） |
+| 我的 | 移动端聚合入口 | 家庭信息、成长/成员/设备/记事/资料/索引六个快捷入口、提醒与备份设置 |
+| 家庭成员 | 谁能看什么、空间怎么分 | 成员归属、权限开关、存储用量、邀请链接、动态日志 |
+| 添加资料 | 网盘链接或加密包入索引 | 双模式表单、拖拽文件、口令加密、进度反馈 |
+| 一键索引 | 把全家资料变成可打印清单 | 范围选择、链接/提取码/有效期开关、CSV、打印/PDF |
+| 资料详情 | 快速拿到文件并确认时效 | 网盘链接复制、提取码、签名下载、元数据、备注 |
+
+### 视觉语言
+
+- **底色**：暖纸色 `#F5F1E9`，减少「后台系统」的冷感。
+- **主色**：松柏绿 `#24483A`，用于归档、安全和行动按钮。
+- **强调色**：陶土橙 `#C77A50`，只用于提醒、加密包与需要被注意的内容。
+- **排版**：正文使用系统中文字体；品牌、标题和文档水印使用宋体，建立「档案 / 家史」的气质。
+- **材质**：细网格叠加、纸张卡片、轻微旋转的照片、印章式文档预览，营造可触摸的档案感，但不牺牲信息密度。
+- **响应式**：≥1100px 使用「侧栏 + 内容 + 右栏」；<1100px 切换为底部五栏导航；<720px 卡片单列、详情全屏、表单从底部弹出。
+
+---
+
+## 目录
+
+```text
+MyFamily/
+├─ index.html                     # 应用入口
+├─ assets/
+│  ├─ styles.css                  # 设计变量、骨架、基础组件
+│  ├─ views.css                   # 总览 / 资料库 / 成长 / 家庭
+│  ├─ overlays.css                # 弹窗、抽屉、搜索面板、Toast
+│  ├─ responsive.css              # 响应式断点
+│  ├─ icons.js                    # 零依赖 SVG 图标
+│  ├─ data.js                     # 演示数据（未登录时使用）
+│  ├─ lunar.js                    # 公历 / 农历生日换算与提醒计划
+│  ├─ cloud.js                    # Supabase 登录 / 数据读写接入层
+│  ├─ vendor/solarlunar.min.js    # 农历换算库（MIT，1900—2100）
+│  └─ app.js                      # 状态、渲染与交互
+├─ supabase/
+│  ├─ schema.sql                  # 表结构 + RLS + RPC + 授权 + Storage 策略
+│  ├─ config.toml
+│  ├─ .env.example
+│  ├─ client/vault.js             # ESM 入口（转发 vault-core.js）
+│  ├─ client/vault-core.js        # 加密上传 / 签名下载（经典脚本）
+│  ├─ push-cron.sql               # 微信提醒定时任务（模板）
+│  └─ functions/
+│     ├─ signed-download/index.ts
+│     ├─ push-reminders/index.ts  # 定时汇总提醒并推送到 Server酱
+│     ├─ push-test/index.ts       # 提醒中心「发送测试」
+│     └─ _shared/
+│        ├─ reminders.ts
+│        └─ serverchan.ts
+└─ README.md
+```
+
+---
+
+## 后端已经实现的内容
+
+`schema.sql` 可直接在 Supabase SQL Editor 整体执行。
+
+### 数据模型
+
+- `profiles`：登录用户的显示名。
+- `families` / `family_access`：家庭空间与登录用户的角色（owner / admin / member / viewer）。
+- `family_members`：资料归属人（孩子、父母等），可与登录用户绑定；`birthday_calendar` 区分公历 / 农历，`birthday_is_leap` 标记闰月。
+- `member_reminders`：成员生日提醒（默认 -7 / -1 / 0 天，09:00），由触发器自动维护。
+- `notes`：家庭记事本，保存富文本 HTML、标签、重要 / 置顶标记、重复规则和多段提前提醒。
+- `push_bindings`：每位家庭成员的 Server酱 SendKey，仅家庭管理员可读写。
+- `reminder_deliveries`：推送去重记录，按接收人区分，避免同一条提醒重复发送。
+- `categories`：每个家庭独立的分类，创建家庭时自动播种 7 个默认分类。
+- `assets`：一条资料索引。`source` 支持 `baidu`（网盘链接）、`vault`（加密包）、`file`（普通文件），含归属人、分类、空间、标签、有效期、备注。
+- `family_invites`：48 小时邀请。
+- `activity_log`：家庭动态与下载审计。
+- Storage bucket `vault`：私有，存放加密包，单文件 100 MB 上限。
+- Storage bucket `files`：私有，存放普通文件（明文），同样按家庭目录隔离。
+
+### 关键能力
+
+- **RLS 全表开启**：只有本家庭成员能读；敏感写操作限制 owner / admin；加密包只允许成员在 Storage 策略下获取签名链接。
+- **中文搜索**：`pg_trgm` + 规范化 `search_text`，同时匹配标题、备注、格式、标签、分类名和归属人名。搜索走 `search_assets` RPC，最多返回 500 条。
+- **一键索引 RPC**：`build_family_index(family_id)` 按分类 / 成员排序返回扁平索引，可直接导出 CSV。
+- **到期提醒 RPC**：`get_upcoming_expiries(family_id, days)`。
+- **签名下载**：`signed-download` Edge Function 校验用户会话和 RLS 后，生成 **5 分钟** 的 Storage 签名 URL，并写入 `activity_log`。
+- **创建家庭**：`create_family(name, display_name)` 一次完成 owner 权限、本人归属人和默认分类的初始化。
+
+### 部署步骤
+
+1. 新建 Supabase 项目。
+2. 在 SQL Editor 执行 `supabase/schema.sql`。它会建表、RLS、RPC、`vault` bucket 和存储策略，并显式给 `authenticated` 授权（新版项目不会自动把 `public` 表暴露给 Data API）。如果当前项目不允许 SQL 建 bucket，也可在 Dashboard 手动创建私有 bucket，再执行文件末尾的策略部分。
+   - 已经执行过旧版脚本的项目：直接**重新执行一遍** `schema.sql` 即可（幂等），它会补上生日的两个字段、`member_reminders` 表、触发器、RLS 和授权。
+3. 安装 Supabase CLI，登录并关联项目（部署签名下载函数时需要）：
+
+   ```bash
+   supabase login
+   supabase link --project-ref <your-project-ref>
+   supabase functions deploy signed-download
+   ```
+
+4. 在 Dashboard → Authentication 中开启邮箱登录（或所需的 OAuth）。开发阶段建议关闭 **Confirm email**，注册后即可直接登录；开启时则需要先点开确认邮件。
+5. Free 计划总空间 1 GB。Storage 用量在 Dashboard 监控，单包上限 100 MB。
+
+### 前端已经接好的部分
+
+`assets/cloud.js` 是接入层，打开 `index.html` 会自动加载：
+
+- 未登录：先显示登录 / 注册卡片；点「先看看演示」可继续浏览演示数据（`assets/data.js`），刷新页面会重新出现登录卡片。
+- 登录后：成员、分类、资料从数据库读取，三种添加方式都真实写入：
+  - **百度网盘链接**：照片、视频与大文件，不占 Supabase 空间。
+  - **加密包上传**：浏览器本地 AES-256-GCM 加密后上传私有 `vault` bucket。
+  - **普通文件上传**：不加密，直接上传到私有 `files` bucket，详情页生成 5 分钟签名下载链接。
+- 首次登录且没有家庭时，用注册时填写的家庭名称调用 `create_family` 自动建好家庭、本人归属人和 7 个默认分类。
+- **家庭成员管理**：「家庭成员」页可添加 / 编辑 / 删除成员（姓名、关系、生日、头像字与颜色、是否孩子）。只有 owner / admin 能看到入口，RLS 会再次校验；名下有资料的成员不能删除。
+- **公历 / 农历生日**：成员生日可以在公历和农历之间切换，切换时自动换算；农历支持闰月。保存后数据库触发器自动生成三条提醒（提前 1 周、提前 1 天、当天 09:00），首页「近期生日」和通知铃铛会按下一个生日自动显示。
+- **成长时光**：自动读取勾选了「这是孩子」的成员，用该孩子名下「教育成长」分类和照片 / 视频资料生成时间线与统计；没有孩子成员时显示添加引导。
+- **照片墙 / 幻灯片**：照片墙支持直接上传图片到私有 `files` bucket，并生成 24 小时签名缩略图；「播放相册」会打开全屏幻灯片，默认 4.5 秒自动切换，支持暂停 / 播放、左右滑动、方向键和空格。只播放非加密照片（普通文件上传与本地压缩照片），加密包和网盘链接不会进入播放列表。
+- **资料编辑 / 删除**：详情抽屉的「编辑」可改名称、分类、归属人、空间、类型、日期、有效期、标签、备注；网盘资料还能改链接、提取码和文件数。删除需二次确认，加密包 / 普通文件会同时清理 Storage 对象。只有创建者和管理员能操作，RLS 再校验一次。
+- **记事本**：全屏富文本编辑器，内容自动撑满；支持加粗 / 斜体 / 下划线 / 删除线、标题、列表、待办、引用、文字颜色（8 种预设 + 自定义）、插图、撤销重做与清除格式。笔记按家庭保存到 `notes` 表，重要笔记会进入首页提醒。
+- 记事本、成长时光、家庭设备在数据库里还没有对应的表，继续使用演示数据。
+
+连接参数在文件顶部的两个常量里（publishable key 本来就是公开的）：
+
+```js
+const SUPABASE_URL = 'https://<project-ref>.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_...';
+```
+
+界面更新通过 `window.FVSetData` 完成：把数据库行映射成 `data.js` 里的结构后整体替换并重绘。需要直接调用底层 API 时，仍可使用 `supabase/client/vault.js` 的 ESM 导出：
+
+```js
+import { createClient } from '@supabase/supabase-js';
+import {
+  createFamily,
+  searchFamilyAssets,
+  uploadEncryptedAsset,
+  downloadEncryptedAsset,
+} from './supabase/client/vault.js';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const familyId = await createFamily(supabase, '小满一家', '林序');
+
+const rows = await searchFamilyAssets(supabase, familyId, '疫苗', {
+  ownerMemberId: null,
+  categoryId: null,
+  space: 'life',
+  status: 'reminder',
+});
+
+await uploadEncryptedAsset({
+  supabase,
+  familyId,
+  ownerMemberId: '...',
+  categoryId: '...',
+  file,
+  passphrase: 'a-long-family-passphrase',
+  title: '房屋不动产权证',
+  space: 'life',
+  expiresOn: null,
+  tags: ['房产', '重要原件'],
+  onProgress: ({ phase, ratio }) => console.log(phase, ratio),
+});
+
+await downloadEncryptedAsset(supabase, asset, 'a-long-family-passphrase');
+```
+
+### 加密包格式
+
+`supabase/client/vault-core.js` 中的实现与 UI 文案一致（`vault.js` 是它的 ESM 包装）：
+
+```text
+FVLT | version(1) | PBKDF2-SHA256 salt(16) | AES-GCM iv(12) | iterations(4)
+     | AES-256-GCM ciphertext + auth tag
+```
+
+- 密钥派生：PBKDF2-SHA256，310,000 次。
+- 加密：AES-256-GCM，header 作为 additional authenticated data，防止参数被替换。
+- 服务端只拿到密文、盐和 IV；**口令不会写库，也不会发送到 Edge Function**。
+- 下载后若口令错误或文件被篡改，GCM 校验会失败并给出错误。
+
+---
+
+## Server酱（个人微信私发）
+
+适合不想拉群、也不想安装额外 App。按人绑定：**笔记只发给创建者，生日和到期提醒发给所有已绑定成员**。
+
+1. 每位家人用自己的微信打开 [sct.ftqq.com](https://sct.ftqq.com)，扫码登录后复制自己的 **SendKey**；关注「Server酱」服务号后关闭消息免打扰、置顶并设为重要通知。
+2. 部署函数（SendKey 不再放全局 secret，按人绑定优先）：
+
+   ```bash
+   npx supabase secrets set \
+     CRON_SECRET="一串随机长字符串" \
+     APP_URL="https://你的网页地址"
+
+   npx supabase functions deploy push-reminders --no-verify-jwt
+   npx supabase functions deploy push-test
+   ```
+
+   然后打开 `supabase/push-cron.sql`，替换 `<PROJECT_REF>` 和 `<CRON_SECRET>`，在 SQL Editor 执行。
+
+3. 管理员打开应用 → 「我的 → 微信推送」（或提醒中心 →「配置推送」），给每位成员填入 SendKey，点「保存全部」。
+4. 提醒中心 →「发送测试」，测试会发到当前登录成员绑定的微信。
+5. 每天 09:00 之后，每位已绑定成员会收到自己的一份当天摘要。免费版每天 5 条，摘要每天 1 条足够用。
+
+说明：
+
+- SendKey 存在 `push_bindings` 表，只有家庭管理员能读写，不会出现在前端代码里。
+- 笔记按 `created_by` 对应成员的绑定发送；生日 / 资料到期发给该家庭所有已绑定成员。
+- 没有绑定的人不会收到；笔记创建者没绑定，也不会转给别人。
+- `SERVERCHAN_SENDKEY` 是旧的单 Key 兜底，按人绑定后不需要设置。
+- 消息会经过 Server酱，摘要里只放标题和提醒时间，不写疫苗、证件等敏感细节。
+- `APP_URL` 可选，用来在摘要末尾加「打开家序」链接。
+
+---
+
+## 已知边界
+
+- **已接通**：登录 / 注册、家庭初始化、成员 / 分类 / 资料读取、百度网盘链接新增、加密包上传、家庭成员增删改。资料库、总览、一键索引和家庭成员页会使用真实数据。
+- **仍是演示**：家庭设备还没有对应数据库表，登录后继续显示演示内容；邀请链接也还是演示交互。成长时光已经从真实成员和资料聚合，但独立的「成长记录 / 身高体重」表还没做。
+- **普通文件是明文**：`files` bucket 受 RLS 保护，但项目管理员 / service_role 理论上能读取；证件、合同等敏感原件请用加密包上传。
+- **加密照片无预览**：加密包里的图片不会生成缩略图，也不会进入照片墙 / 幻灯片，需要在资料详情里下载后查看。
+- **笔记插图**：图片会在浏览器压缩成 JPEG（最长边 1400px）后以 data URL 存进笔记 HTML。好处是不额外建桶、随笔记一起同步；代价是笔记体积会变大，超大的图片会被拒绝。
+- 应用内提醒和 Server酱推送都已接通；实际推送需要部署 Edge Functions 并配置定时任务。
+- 加密包下载按钮暂时只提示演示模式；需要先部署 `signed-download` Edge Function，再按 `downloadEncryptedAsset` 接入口令输入。
+- 邀请链接只生成了前端演示交互；`family_invites` 表已存在，但「接受邀请 + 绑定 auth 用户」还需要一个带 service role 的 Edge Function。
+- 1 GB Free 配额是项目级上限，RLS 不能阻止用户上传孤儿对象；生产环境建议在 Edge Function 中加入家庭配额预检，或在 Dashboard 设置预算告警。
+- 分享按钮只复制资料索引文本，不生成公开分享链接。这是有意为之：家庭资料默认不公开。
+- 演示照片来自 Unsplash；真实照片仍建议只放百度网盘链接。
+
+## 下一步可以做的
+
+1. 部署 `signed-download` Edge Function，把加密包下载完整接通。
+2. 为生日 / 到期提醒接入定时任务和邮件 / 微信通知（读取 `member_reminders`）。
+3. 做「成长记录」专用表，支持按孩子、年龄、标签筛选，并与网盘相册联动。
+4. 把笔记插图迁到独立存储桶，避免大笔记占用数据库体积。
+5. 增加 OCR / 文件预览：加密包在浏览器解密后生成受控缩略图，不上传原图。
+6. 增加邀请接受流程与成员角色调整页。

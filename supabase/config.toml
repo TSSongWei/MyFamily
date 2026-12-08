@@ -1,0 +1,15 @@
+project_id = "myfamily"
+
+[functions.signed-download]
+verify_jwt = true
+
+# 定时任务调用，靠 x-cron-secret 校验
+[functions.push-reminders]
+verify_jwt = false
+
+# 登录用户在提醒中心触发测试
+[functions.push-test]
+verify_jwt = true
+
+[storage]
+enabled = true

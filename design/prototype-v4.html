@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#FAF9F7" />
+<title>家里 · 家庭资料库</title>
+<style>
+/* ==========================================================
+   设计 Token
+   色彩：飞书中性色阶 + 小红书暖底
+   圆角：只用 2 种主用（16 / 12）
+   阴影：三级（S1 卡片 / S2 悬浮 / S3 弹层）
+   ========================================================== */
+:root{
+  --bg:#FAF9F7;
+  --bg-sub:#F4F2EE;
+  --surface:#FFFFFF;
+  --surface-2:#F6F5F2;
+  --surface-3:#EFEDE8;
+
+  --line:rgba(31,35,41,.08);
+  --line-strong:rgba(31,35,41,.14);
+
+  --text-1:#1F2329;
+  --text-2:#646A73;
+  --text-3:#8F959E;
+  --text-4:#BBBFC4;
+
+  --brand:#1F4D42;
+  --brand-hover:#173D35;
+  --brand-soft:#EAF1EE;
+  --brand-line:#D5E3DD;
+
+  --accent:#C2703D;
+  --accent-soft:#FAF0E8;
+  --ok:#3F7D4F;
+  --ok-soft:#EAF3EC;
+  --bad:#C0392B;
+  --bad-soft:#FBEDEC;
+  --warn:#C9871F;
+  --warn-soft:#FBF3E4;
+
+  --r-lg:16px;
+  --r-md:12px;
+  --r-sm:8px;
+
+  --s1:0 1px 2px rgba(31,35,41,.05);
+  --s2:0 2px 8px rgba(31,35,41,.06), 0 1px 2px rgba(31,35,41,.04);
+  --s3:0 12px 32px -8px rgba(31,35,41,.18), 0 4px 12px -4px rgba(31,35,41,.08);
+
+  --nav-h:60px;
+  --sidebar-w:236px;
+  --ease:cubic-bezier(.22,.9,.3,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text-1);font-size:14.5px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;letter-spacing:.005em;
+  overflow-x:hidden;
+}
+button{font:inherit;border:none;background:none;cursor:pointer;color:inherit;padding:0}
+input,select,textarea{font:inherit;border:none;outline:none;background:transparent;color:inherit;width:100%}
+svg{display:block}
+.hide{display:none !important}
+::selection{background:var(--brand-soft)}
+
+/* 滚动条（桌面） */
+@media(min-width:1024px){
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:rgba(31,35,41,.14);border-radius:99px;border:3px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(31,35,41,.24);background-clip:content-box}
+  ::-webkit-scrollbar-track{background:transparent}
+}
+
+/* ==========================================================
+   布局骨架
+   ========================================================== */
+.app{display:flex;min-height:100vh}
+
+/* 侧边栏：PC */
+.sidebar{
+  display:none;width:var(--sidebar-w);flex-shrink:0;background:var(--surface);
+  border-right:1px solid var(--line);padding:20px 14px;
+  position:sticky;top:0;height:100vh;flex-direction:column;z-index:30;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 22px}
+.brand-mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:var(--brand);color:#fff;flex-shrink:0}
+.brand-name{font-size:15px;font-weight:650;letter-spacing:.4px}
+.brand-sub{font-size:10.5px;color:var(--text-4);letter-spacing:.8px;margin-top:-1px}
+
+.navlist{display:flex;flex-direction:column;gap:2px}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:9px;
+  color:var(--text-2);font-size:14px;font-weight:500;transition:background .14s,color .14s;
+  text-align:left;width:100%}
+.nav:hover{background:var(--surface-2)}
+.nav.active{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.nav svg{width:18px;height:18px;flex-shrink:0}
+.nav .badge{margin-left:auto;font-size:10.5px;font-weight:700;background:var(--bad);color:#fff;
+  padding:1px 6px;border-radius:99px;line-height:1.5}
+
+.nav-group{margin-top:18px;padding:0 11px 6px;font-size:10.5px;font-weight:600;
+  color:var(--text-4);letter-spacing:.9px}
+
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.storage{background:var(--surface-2);border-radius:var(--r-md);padding:13px}
+.storage .t{font-size:11px;color:var(--text-3);letter-spacing:.3px}
+.storage .v{font-size:17px;font-weight:700;color:var(--brand);margin-top:2px;letter-spacing:-.3px}
+.storage .bar{height:4px;background:rgba(31,35,41,.08);border-radius:99px;margin-top:9px;overflow:hidden}
+.storage .bar i{display:block;height:100%;background:var(--brand);border-radius:99px}
+.storage .s{font-size:10.5px;color:var(--text-4);margin-top:6px}
+.user-card{display:flex;align-items:center;gap:9px;padding:8px;border-radius:10px;transition:.14s}
+.user-card:hover{background:var(--surface-2)}
+.user-av{width:30px;height:30px;border-radius:50%;background:var(--brand-soft);color:var(--brand);
+  display:grid;place-items:center;font-size:12.5px;font-weight:600;flex-shrink:0}
+
+/* 主区 */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;padding-bottom:calc(var(--nav-h) + 16px)}
+
+/* 顶部栏：PC 才有 */
+.topbar{
+  display:none;position:sticky;top:0;z-index:20;background:rgba(250,249,247,.86);
+  backdrop-filter:blur(18px) saturate(180%);border-bottom:1px solid var(--line);
+  padding:0 32px;height:64px;align-items:center;gap:18px;
+}
+.tb-search{display:flex;align-items:center;gap:9px;background:var(--surface);
+  border:1px solid var(--line-strong);border-radius:10px;padding:8px 12px;width:340px;
+  transition:.18s}
+.tb-search:focus-within{border-color:var(--brand-line);box-shadow:0 0 0 3px rgba(31,77,66,.06)}
+.tb-search input{font-size:13.5px}
+.tb-search input::placeholder{color:var(--text-4)}
+.tb-spacer{flex:1}
+.tb-btn{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;
+  color:var(--text-2);transition:.14s;position:relative}
+.tb-btn:hover{background:var(--surface-2);color:var(--text-1)}
+.tb-btn .dotb{position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;
+  background:var(--bad);border:1.5px solid var(--bg)}
+.tb-primary{display:flex;align-items:center;gap:7px;background:var(--brand);color:#fff;
+  border-radius:10px;padding:8px 15px;font-size:13.5px;font-weight:600;transition:.14s}
+.tb-primary:hover{background:var(--brand-hover)}
+
+/* 页面容器 */
+.page{display:none;flex:1;width:100%;max-width:1240px;margin:0 auto;padding:24px 20px 8px}
+.page.active{display:block;animation:fadeUp .24s var(--ease)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* 移动端头部 */
+.mhead{padding:6px 2px 18px}
+.mhead .hi{font-size:12.5px;color:var(--text-3);letter-spacing:.4px;margin-bottom:4px}
+.mhead h1{font-size:23px;font-weight:700;letter-spacing:-.5px;margin:0;line-height:1.3}
+
+/* 通用 */
+.section-head{display:flex;align-items:baseline;justify-content:space-between;margin:24px 0 12px}
+.section-title{font-size:15.5px;font-weight:650;letter-spacing:-.2px}
+.section-title small{font-size:11.5px;font-weight:400;color:var(--text-4);margin-left:7px;letter-spacing:0}
+.more{font-size:12.5px;color:var(--text-3);display:flex;align-items:center;gap:1px;font-weight:500;transition:.14s}
+.more:hover{color:var(--brand)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--s1)}
+.pad{padding:16px}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex-shrink:0}
+.dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)} .dot.mid{background:var(--warn)}
+.tag{display:inline-flex;align-items:center;font-size:10.5px;padding:2px 7px;border-radius:6px;
+  background:var(--surface-2);color:var(--text-2);font-weight:500;letter-spacing:.1px;white-space:nowrap}
+.tag.green{background:var(--brand-soft);color:var(--brand)}
+.tag.amber{background:var(--warn-soft);color:var(--warn)}
+.tag.red{background:var(--bad-soft);color:var(--bad)}
+.chev{color:var(--text-4);flex-shrink:0}
+
+/* 搜索（移动） */
+.msearch{display:flex;align-items:center;gap:10px;background:var(--surface);
+  border:1px solid var(--line-strong);border-radius:var(--r-md);padding:11px 13px;margin-bottom:20px}
+.msearch input{font-size:14.5px}
+.msearch input::placeholder{color:var(--text-4)}
+
+/* ==========================================================
+   首页：瀑布流信息流
+   ========================================================== */
+.feed{columns:2;column-gap:12px}
+.fcard{break-inside:avoid;-webkit-column-break-inside:avoid;margin-bottom:12px;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--s1);
+  transition:transform .16s var(--ease), box-shadow .16s}
+.fcard:hover{box-shadow:var(--s2);transform:translateY(-1px)}
+.fcard-img{width:100%;display:block;position:relative}
+.fcard-body{padding:11px 12px 12px}
+.fcard-title{font-size:13.5px;font-weight:600;letter-spacing:-.2px;line-height:1.4;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcard-meta{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:11px;color:var(--text-3)}
+.fcard-badge{position:absolute;top:8px;left:8px;font-size:10px;font-weight:600;padding:3px 7px;
+  border-radius:6px;background:rgba(255,255,255,.92);color:var(--text-2);backdrop-filter:blur(6px)}
+
+/* 分类 pills */
+.pills{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 2px}
+.pills::-webkit-scrollbar{display:none}
+.pill{flex-shrink:0;display:flex;align-items:center;gap:7px;padding:9px 14px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:500;
+  color:var(--text-2);transition:.14s;white-space:nowrap}
+.pill:hover{border-color:var(--line-strong);color:var(--text-1)}
+.pill.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.pill .n{font-size:11px;opacity:.6;font-weight:400}
+
+/* 重要提醒 */
+.alert{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-md);padding:13px 14px;margin-bottom:8px;box-shadow:var(--s1);transition:.14s}
+.alert:hover{border-color:var(--line-strong)}
+.alert-ico{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex-shrink:0}
+.alert-main{flex:1;min-width:0}
+.alert-t{font-size:13.5px;font-weight:600;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alert-s{font-size:11px;color:var(--text-3);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alert-d{font-size:11px;font-weight:700;padding:4px 9px;border-radius:7px;flex-shrink:0;
+  color:var(--warn);background:var(--warn-soft)}
+.alert-d.red{color:var(--bad);background:var(--bad-soft)}
+
+/* ==========================================================
+   资料页：PC 双栏
+   ========================================================== */
+.split{display:block}
+.docrow{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-md);padding:12px 13px;margin-bottom:8px;box-shadow:var(--s1);
+  transition:.14s;cursor:pointer}
+.docrow:hover{border-color:var(--line-strong);box-shadow:var(--s2)}
+.docrow.sel{border-color:var(--brand-line);background:var(--brand-soft)}
+.docrow-ico{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex-shrink:0}
+.docrow-main{flex:1;min-width:0}
+.docrow-t{font-size:14px;font-weight:600;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.docrow-s{font-size:11px;color:var(--text-3);margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+
+.detail-pane{display:none}
+.detail-inner{position:sticky;top:84px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-lg);padding:20px;box-shadow:var(--s1)}
+.detail-empty{color:var(--text-4);font-size:13px;text-align:center;padding:60px 0}
+
+/* ==========================================================
+   相册：瀑布流
+   ========================================================== */
+.alb-feed{columns:2;column-gap:12px}
+.acard{break-inside:avoid;margin-bottom:12px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--s1);cursor:pointer;
+  transition:transform .16s var(--ease),box-shadow .16s}
+.acard:hover{transform:translateY(-2px);box-shadow:var(--s2)}
+.acover{width:100%;position:relative;display:grid;place-items:center}
+.acover .ph{position:absolute;inset:0}
+.acbadge{position:absolute;top:9px;left:9px;font-size:10px;font-weight:600;padding:3px 8px;
+  border-radius:6px;background:rgba(255,255,255,.92);color:var(--text-2);backdrop-filter:blur(8px)}
+.acbody{padding:11px 12px 13px}
+.acname{font-size:13.5px;font-weight:600;letter-spacing:-.2px;line-height:1.4;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acmeta{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:11px;color:var(--text-3)}
+
+/* ==========================================================
+   记事本：iOS 备忘录
+   ========================================================== */
+.nlist{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--s1)}
+.nrow{padding:13px 16px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s}
+.nrow:last-child{border-bottom:none}
+.nrow:hover{background:var(--surface-2)}
+.nrow-t{font-size:14.5px;font-weight:600;letter-spacing:-.2px;margin-bottom:3px;
+  display:flex;align-items:center;gap:6px;line-height:1.4}
+.nrow-t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow-p{font-size:12.5px;color:var(--text-3);line-height:1.55;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nrow-m{font-size:11px;color:var(--text-4);margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* 编辑器全屏 */
+.editor{position:fixed;inset:0;background:var(--surface);z-index:80;display:none;flex-direction:column}
+.editor.open{display:flex;animation:slideIn .26s var(--ease)}
+@keyframes slideIn{from{transform:translateX(20px);opacity:.5}to{transform:none;opacity:1}}
+.ed-top{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;
+  border-bottom:1px solid var(--line);flex-shrink:0}
+.ed-back{color:var(--brand);font-size:14.5px;font-weight:500;display:flex;align-items:center;gap:2px}
+.ed-back svg{transform:rotate(180deg)}
+.ed-done{color:var(--brand);font-size:14.5px;font-weight:650}
+.ed-scroll{flex:1;overflow-y:auto;padding:22px 20px 10px;max-width:680px;width:100%;margin:0 auto}
+.ed-title{font-size:22px;font-weight:700;letter-spacing:-.4px;line-height:1.35;padding:0 0 13px}
+.ed-title::placeholder{color:var(--text-4);font-weight:700}
+.ed-body{font-size:15.5px;line-height:1.8;min-height:44vh;resize:none;padding:0;
+  font-family:inherit;color:var(--text-1)}
+.ed-body::placeholder{color:var(--text-4)}
+.ed-foot{display:flex;gap:10px;margin-top:20px;padding-top:15px;border-top:1px solid var(--line);
+  flex-wrap:wrap;align-items:center}
+.ed-foot input{font-size:13px;color:var(--text-2)}
+.ed-tools{display:flex;gap:7px;padding:9px 18px calc(9px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--line);flex-shrink:0;background:rgba(255,255,255,.96);
+  backdrop-filter:blur(14px);overflow-x:auto;scrollbar-width:none}
+.ed-tools::-webkit-scrollbar{display:none}
+.ed-tool{font-size:12.5px;font-weight:500;color:var(--text-2);padding:7px 12px;border-radius:8px;
+  background:var(--surface-2);white-space:nowrap;transition:.14s}
+.ed-tool:hover{background:var(--surface-3)}
+.ed-tool.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+
+/* ==========================================================
+   设置 / 设备 / 成员
+   ========================================================== */
+.rowline{display:flex;align-items:center;justify-content:space-between;padding:13px 0;
+  border-bottom:1px solid var(--line);font-size:13.5px;gap:12px}
+.rowline:last-child{border-bottom:none}
+.rowline .lb{display:flex;align-items:center;gap:10px;min-width:0;color:var(--text-1)}
+.rowline .lb svg{color:var(--text-3);flex-shrink:0}
+.sw{width:42px;height:25px;border-radius:99px;background:var(--surface-3);position:relative;
+  flex-shrink:0;transition:.2s}
+.sw.on{background:var(--brand)}
+.sw::after{content:"";position:absolute;width:19px;height:19px;border-radius:50%;background:#fff;
+  top:3px;left:3px;transition:.2s;box-shadow:0 1px 3px rgba(31,35,41,.24)}
+.sw.on::after{left:20px}
+
+.backup-hero{background:linear-gradient(150deg,#24564A,#1B4238);border-radius:var(--r-lg);
+  padding:22px;color:#fff;box-shadow:0 10px 30px -12px rgba(31,77,66,.45);position:relative;overflow:hidden}
+.backup-hero::after{content:"";position:absolute;width:200px;height:200px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.10),transparent 70%);top:-80px;right:-60px}
+.backup-hero .lb{font-size:11px;opacity:.7;letter-spacing:.7px}
+.backup-hero .big{font-size:29px;font-weight:700;letter-spacing:-.8px;margin-top:4px}
+.backup-hero .sm{font-size:11px;opacity:.68;margin-top:6px}
+.bar2{height:5px;background:rgba(255,255,255,.16);border-radius:99px;margin-top:15px;overflow:hidden}
+.bar2 > i{display:block;height:100%;background:linear-gradient(90deg,#8FD6C3,#C9E9DF);border-radius:99px}
+
+.member-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:18px 14px;box-shadow:var(--s1);text-align:center;transition:.15s}
+.mcard:hover{box-shadow:var(--s2)}
+.mavatar{width:52px;height:52px;border-radius:50%;margin:0 auto 10px;display:grid;place-items:center;
+  font-size:18px;font-weight:600}
+.mname{font-size:14.5px;font-weight:650;letter-spacing:-.2px}
+.mrole{font-size:10.5px;color:var(--text-4);margin-top:2px}
+.mstat{display:flex;justify-content:center;gap:16px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
+.mstat b{display:block;font-size:15.5px;color:var(--brand);letter-spacing:-.3px}
+.mstat span{font-size:10px;color:var(--text-4)}
+
+.devgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
+.devcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:14px;box-shadow:var(--s1);display:flex;flex-direction:column;transition:.15s}
+.devcard:hover{box-shadow:var(--s2)}
+.devcard.off{opacity:.55}
+.dev-top{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.dev-ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex-shrink:0}
+.dev-name{font-size:13px;font-weight:650;letter-spacing:-.2px;line-height:1.3}
+.dev-meta{font-size:10px;color:var(--text-4);margin-top:2px}
+.dev-status{font-size:11px;color:var(--text-2);line-height:1.5;flex:1;min-height:32px}
+.dev-act{display:flex;align-items:center;justify-content:space-between;margin-top:9px;
+  padding-top:9px;border-top:1px solid var(--line)}
+.dev-btn{font-size:11px;font-weight:600;color:var(--brand);background:var(--brand-soft);
+  padding:5px 10px;border-radius:7px;transition:.14s}
+.dev-btn:hover{background:var(--brand-line)}
+.dev-btn.dim{background:var(--surface-2);color:var(--text-3)}
+
+.hintcard{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-md);
+  padding:13px 14px;font-size:11.5px;color:var(--text-2);line-height:1.65}
+
+/* ==========================================================
+   底部导航（移动）
+   ========================================================== */
+.bottomnav{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;height:var(--nav-h);
+  background:rgba(255,255,255,.90);backdrop-filter:blur(20px) saturate(180%);
+  border-top:1px solid var(--line);display:flex;padding:0 6px env(safe-area-inset-bottom);
+}
+.bnav{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  color:var(--text-4);font-size:10px;font-weight:500;position:relative;transition:color .14s;
+  padding-bottom:env(safe-area-inset-bottom)}
+.bnav svg{width:21px;height:21px}
+.bnav.active{color:var(--brand);font-weight:600}
+.bnav .nb{position:absolute;top:6px;right:calc(50% - 16px);min-width:14px;height:14px;border-radius:99px;
+  background:var(--bad);color:#fff;font-size:9px;font-weight:700;display:grid;place-items:center;padding:0 3px}
+
+.fab{position:fixed;right:16px;bottom:calc(var(--nav-h) + 16px);z-index:45;width:50px;height:50px;
+  border-radius:14px;background:var(--brand);color:#fff;display:grid;place-items:center;
+  box-shadow:0 8px 22px -6px rgba(31,77,66,.42);transition:.15s}
+.fab:hover{background:var(--brand-hover);transform:translateY(-1px)}
+.fab:active{transform:scale(.94)}
+
+/* ==========================================================
+   抽屉 / 弹层
+   ========================================================== */
+.mask{position:fixed;inset:0;background:rgba(31,35,41,.36);z-index:60;display:none;
+  align-items:flex-end;justify-content:center;backdrop-filter:blur(2px)}
+.mask.open{display:flex}
+.sheet{background:var(--surface);width:100%;max-width:560px;border-radius:18px 18px 0 0;
+  padding:10px 20px calc(20px + env(safe-area-inset-bottom));max-height:84vh;overflow-y:auto;
+  animation:up .26s var(--ease);box-shadow:var(--s3)}
+@keyframes up{from{transform:translateY(24px);opacity:.5}to{transform:none;opacity:1}}
+.grip{width:36px;height:4px;border-radius:99px;background:var(--surface-3);margin:0 auto 16px}
+.sheet h3{margin:0 0 4px;font-size:17px;letter-spacing:-.3px}
+.sheet .sub{font-size:12px;color:var(--text-3);margin-bottom:16px}
+
+.thumbgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.thumbitem{aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--surface-2)}
+.thumbitem img{width:100%;height:100%;object-fit:cover}
+.thumb-add{aspect-ratio:1;border-radius:8px;border:1.5px dashed var(--line-strong);
+  display:grid;place-items:center;color:var(--text-4);background:var(--surface-2)}
+.linkbox{background:var(--surface-2);border-radius:var(--r-md);padding:12px;margin:13px 0;
+  display:flex;align-items:center;gap:10px}
+.linkbox .url{flex:1;font-size:11.5px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;font-family:ui-monospace,SFMono-Regular,monospace}
+
+.btn{padding:9px 16px;border-radius:9px;font-size:13.5px;font-weight:600;transition:.14s;
+  border:1px solid var(--line-strong);background:var(--surface);color:var(--text-1)}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand-hover)}
+.btn.ghost{border-color:transparent;color:var(--text-2)}
+.btn.ghost:hover{background:var(--surface-2)}
+.bar-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+
+.catrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.catrow:last-child{border-bottom:none}
+.catrow .nm{flex:1;font-size:14px;font-weight:600}
+.catrow .ct{font-size:11.5px;color:var(--text-4)}
+.icon-pick{display:flex;gap:7px;flex-wrap:wrap;margin-top:6px}
+.icon-opt{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;
+  background:var(--surface-2);color:var(--text-2);border:2px solid transparent;transition:.14s}
+.icon-opt.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
+.color-pick{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.color-opt{width:28px;height:28px;border-radius:50%;border:2.5px solid transparent;transition:.14s}
+.color-opt.on{border-color:var(--text-1);transform:scale(1.08)}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;color:var(--text-3);font-weight:600;margin-bottom:6px;letter-spacing:.4px}
+.field input[type=text]{background:var(--surface-2);border-radius:9px;padding:10px 12px;font-size:14px}
+
+/* ==========================================================
+   PC 断点
+   ========================================================== */
+@media (min-width:1024px){
+  .sidebar{display:flex}
+  .main{padding-bottom:24px}
+  .topbar{display:flex}
+  .bottomnav{display:none}
+  .page{padding:26px 32px 32px}
+  .mhead{padding:0 0 20px}
+  .mhead h1{font-size:26px}
+  .msearch{display:none}
+  .feed{columns:3;column-gap:14px}
+  .fcard{margin-bottom:14px}
+  .alb-feed{columns:3;column-gap:14px}
+  .member-grid{grid-template-columns:repeat(4,1fr)}
+  .devgrid{grid-template-columns:repeat(4,1fr)}
+  .fab{right:32px;bottom:32px}
+}
+@media (min-width:1200px){
+  .split{display:grid;grid-template-columns:minmax(340px,420px) 1fr;gap:22px;align-items:start}
+  .detail-pane{display:block}
+  .feed{columns:3}
+  .alb-feed{columns:3}
+}
+@media (min-width:1440px){
+  .feed{columns:4}
+  .alb-feed{columns:4}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ 图标库 ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 10.3 12 3.6l8.4 6.7V20a1 1 0 0 1-1 1h-4.9v-5.8H9.5V21H4.6a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 7.2A1.6 1.6 0 0 1 4.8 5.6h3.9l1.9 2.4h8.6a1.6 1.6 0 0 1 1.6 1.6v8.8a1.6 1.6 0 0 1-1.6 1.6H4.8a1.6 1.6 0 0 1-1.6-1.6z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4.6" width="17.6" height="14.8" rx="2.4"/><circle cx="8.5" cy="9.7" r="1.5"/><path d="m3.8 17 4.8-4.2 3.8 3.3 2.8-2.3 5 4"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 4.4h10.6l3.2 3.2v12H5.2z"/><path d="M8.6 9.4h6.8M8.6 12.8h6.8M8.6 16.2h4"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6.6" y="6.6" width="10.8" height="10.8" rx="2"/><rect x="9.9" y="9.9" width="4.2" height="4.2" rx="1"/><path d="M9.6 3.2v3.2M14.4 3.2v3.2M9.6 17.6v3.2M14.4 17.6v3.2M3.2 9.6h3.2M3.2 14.4h3.2M17.6 9.6h3.2M17.6 14.4h3.2"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.55 1.55 0 0 0 .3 1.72l.06.06a1.9 1.9 0 1 1-2.7 2.7l-.06-.06a1.55 1.55 0 0 0-1.72-.3 1.55 1.55 0 0 0-.94 1.42v.16a1.9 1.9 0 1 1-3.8 0v-.09a1.55 1.55 0 0 0-1-1.42 1.55 1.55 0 0 0-1.72.3l-.06.06a1.9 1.9 0 1 1-2.7-2.7l.06-.06a1.55 1.55 0 0 0 .3-1.72 1.55 1.55 0 0 0-1.42-.94H3.1a1.9 1.9 0 1 1 0-3.8h.09a1.55 1.55 0 0 0 1.42-1 1.55 1.55 0 0 0-.3-1.72l-.06-.06a1.9 1.9 0 1 1 2.7-2.7l.06.06a1.55 1.55 0 0 0 1.72.3h.07a1.55 1.55 0 0 0 .94-1.42V3.1a1.9 1.9 0 1 1 3.8 0v.09a1.55 1.55 0 0 0 .94 1.42 1.55 1.55 0 0 0 1.72-.3l.06-.06a1.9 1.9 0 1 1 2.7 2.7l-.06.06a1.55 1.55 0 0 0-.3 1.72v.07a1.55 1.55 0 0 0 1.42.94h.16a1.9 1.9 0 1 1 0 3.8h-.09a1.55 1.55 0 0 0-1.42.94Z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.2 19.4c0-3 2.6-5 5.8-5s5.8 2 5.8 5"/><circle cx="17.2" cy="9.2" r="2.3"/><path d="M15.9 14.6c2.6.2 4.7 1.9 4.7 4.6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m19.8 19.8-3.8-3.8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5.6v12.8M5.6 12h12.8"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.6 6.2 5.8 5.8-5.8 5.8"/></symbol>
+  <symbol id="i-idcard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.9" y="5.1" width="18.2" height="13.8" rx="2.5"/><circle cx="8.2" cy="11" r="1.85"/><path d="M5.5 15.8c.3-1.35 1.45-2.05 2.7-2.05s2.4.7 2.7 2.05M13.5 10.3h4.3M13.5 13.7h3.1"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4c3.1 1.75 5.9 2.25 5.9 2.25v5.5c0 3.8-2.75 6.7-5.9 8.15-3.15-1.45-5.9-4.35-5.9-8.15v-5.5S8.9 5.15 12 3.4Z"/><path d="m9.3 11.9 1.85 1.85 3.6-3.6"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 3.3h6.9l4.6 4.6v12.8H6.6z"/><path d="M13.5 3.3v4.6h4.6M9.6 12.4h5.8M9.6 15.9h5.8"/></symbol>
+  <symbol id="i-med" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 6.6v10.8M6.6 12h10.8"/><rect x="3.7" y="3.7" width="16.6" height="16.6" rx="4.2"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8.7 9-4.3 9 4.3-9 4.3z"/><path d="M6.5 10.7v4.5c0 1.5 2.45 2.75 5.5 2.75s5.5-1.25 5.5-2.75v-4.5"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 7.6a2 2 0 0 1 2-2h11.5a2 2 0 0 1 2 2v1"/><rect x="3.6" y="7.6" width="16.8" height="11.3" rx="2.3"/><circle cx="16.2" cy="13.2" r="1.15" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-brief" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.1" y="7.6" width="17.8" height="12.2" rx="2.1"/><path d="M8.6 7.6V5.9a1.75 1.75 0 0 1 1.75-1.75h3.3A1.75 1.75 0 0 1 15.4 5.9v1.7M3.1 12.6h17.8"/></symbol>
+  <symbol id="i-baby" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12.6" r="8.1"/><circle cx="9.3" cy="11.1" r=".9" fill="currentColor" stroke="none"/><circle cx="14.7" cy="11.1" r=".9" fill="currentColor" stroke="none"/><path d="M9.7 15.2c.65.85 1.45 1.3 2.3 1.3s1.65-.45 2.3-1.3"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 4.2h7l8.6 8.6-7 7-8.6-8.6z"/><circle cx="8.3" cy="8.3" r="1.35"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 8.7a5.9 5.9 0 1 0-11.8 0c0 5.9-2.35 7.3-2.35 7.3h16.5s-2.35-1.4-2.35-7.3"/><path d="M13.65 19.4a1.95 1.95 0 0 1-3.3 0"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.4h10a3.55 3.55 0 0 0 .4-7.1 5.55 5.55 0 0 0-10.6-1.55A4.25 4.25 0 0 0 7 18.4Z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.8V4.6M7.6 9 12 4.6 16.4 9"/><path d="M4.6 15v3.4a1.6 1.6 0 0 0 1.6 1.6h11.6a1.6 1.6 0 0 0 1.6-1.6V15"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.1 13.9a3.9 3.9 0 0 0 5.5 0l2.75-2.75a3.9 3.9 0 0 0-5.5-5.5l-1.4 1.4"/><path d="M13.9 10.1a3.9 3.9 0 0 0-5.5 0L5.65 12.85a3.9 3.9 0 0 0 5.5 5.5l1.4-1.4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 6.6h14.8M9.6 6.6V5a1 1 0 0 1 1-1h2.8a1 1 0 0 1 1 1v1.6"/><path d="M6.6 6.6 7.7 20a1 1 0 0 0 1 .9h6.6a1 1 0 0 0 1-.9l1.1-13.4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="currentColor"><path d="M14.1 3.3 20.7 9.9l-2.05 2.05-.95-.4-3.5 3.5.6 3.25-1.65 1.65-3.3-3.3-4.2 4.2-1.35-1.35 4.2-4.2-3.3-3.3 1.65-1.65 3.25.6 3.5-3.5-.4-.95z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3.7 2.55 5.3 5.8.8-4.2 4.05 1.05 5.8L12 16.8l-5.2 2.85 1.05-5.8L3.65 9.8l5.8-.8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 3.2 10.5 13.5M20.8 3.2l-6.6 17.6-3.6-7.3L3.3 9.8z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 8.6a1.75 1.75 0 0 1 1.75-1.75h2.3l1.35-2h5.6l1.35 2h2.3A1.75 1.75 0 0 1 20.4 8.6v8.8a1.75 1.75 0 0 1-1.75 1.75H5.35A1.75 1.75 0 0 1 3.6 17.4z"/><circle cx="12" cy="12.8" r="3.3"/></symbol>
+  <symbol id="i-ac" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.1" y="4.6" width="17.8" height="7.8" rx="2.1"/><path d="M6.6 8.5h10.8M7 16.8c0 1.45 1 2.4 2.4 2.4M12 16.8c0 1.45 1 2.4 2.4 2.4M17 16.8c0 1.45 1 2.4 2.4 2.4"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.9" y="4.6" width="18.2" height="11.8" rx="2.1"/><path d="M8.2 20h7.6M12 16.4V20"/></symbol>
+  <symbol id="i-rack" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 5.2h15.6M4.2 9.4h15.6"/><path d="M12 9.4v9.2M8.2 20.6h7.6"/><circle cx="7" cy="7.3" r=".8" fill="currentColor" stroke="none"/><circle cx="9.9" cy="7.3" r=".8" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="m10.3 8.9 5.2 3.1-5.2 3.1z" fill="currentColor"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.2 7h15.6M4.2 12h15.6M4.2 17h10.4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.6v10.8M7.6 11l4.4 4.4L16.4 11"/><path d="M4.6 16v2.8a1.6 1.6 0 0 0 1.6 1.6h11.6a1.6 1.6 0 0 0 1.6-1.6V16"/></symbol>
+  <symbol id="i-settings2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h6M14 6.5h6M4 12h10M18 12h2M4 17.5h3M11 17.5h9"/><circle cx="12" cy="6.5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="17.5" r="2"/></symbol>
+</defs></svg>
+
+<div class="app">
+
+  <!-- ==================== 侧边栏（PC） ==================== -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><svg width="18" height="18"><use href="#i-home"/></svg></div>
+      <div>
+        <div class="brand-name">家里</div>
+        <div class="brand-sub">FAMILY VAULT</div>
+      </div>
+    </div>
+
+    <nav class="navlist">
+      <button class="nav active" data-page="home"><svg><use href="#i-home"/></svg>首页</button>
+      <button class="nav" data-page="docs"><svg><use href="#i-folder"/></svg>资料库</button>
+      <button class="nav" data-page="albums"><svg><use href="#i-image"/></svg>相册</button>
+      <button class="nav" data-page="notes"><svg><use href="#i-note"/></svg>记事本<span class="badge hide" id="navBadge"></span></button>
+    </nav>
+
+    <div class="nav-group">家庭</div>
+    <nav class="navlist">
+      <button class="nav" data-page="devices"><svg><use href="#i-cpu"/></svg>设备</button>
+      <button class="nav" data-page="members"><svg><use href="#i-users"/></svg>成员</button>
+      <button class="nav" data-page="mine"><svg><use href="#i-gear"/></svg>设置</button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="storage">
+        <div class="t">云端已备份</div>
+        <div class="v">4.6 GB</div>
+        <div class="bar"><i style="width:73%"></i></div>
+        <div class="s">8 分钟前同步完成</div>
+      </div>
+      <button class="user-card">
+        <span class="user-av">我</span>
+        <span style="font-size:13px;font-weight:500;text-align:left;flex:1">我的账号</span>
+        <svg width="15" height="15" style="color:var(--text-4)"><use href="#i-chev"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== 主区 ==================== -->
+  <div class="main">
+
+    <!-- 顶部栏（PC） -->
+    <div class="topbar">
+      <div class="tb-search">
+        <svg width="16" height="16" style="color:var(--text-4);flex-shrink:0"><use href="#i-search"/></svg>
+        <input id="pcSearch" placeholder="搜索资料、相册、笔记…" />
+        <span style="font-size:11px;color:var(--text-4);border:1px solid var(--line-strong);border-radius:5px;padding:1px 5px;flex-shrink:0">⌘K</span>
+      </div>
+      <div class="tb-spacer"></div>
+      <button class="tb-btn" onclick="go('notes')" title="提醒">
+        <svg width="18" height="18"><use href="#i-bell"/></svg>
+        <span class="dotb"></span>
+      </button>
+      <button class="tb-btn" onclick="openIndex()" title="全库索引">
+        <svg width="18" height="18"><use href="#i-list"/></svg>
+      </button>
+      <button class="tb-primary" onclick="go('docs')">
+        <svg width="15" height="15"><use href="#i-plus"/></svg>新建
+      </button>
+    </div>
+
+    <!-- ---------- 首页 ---------- -->
+    <section class="page active" id="page-home">
+      <div class="mhead">
+        <div class="hi" id="greeting">晚上好</div>
+        <h1>家里的资料，都在这里</h1>
+      </div>
+
+      <div class="msearch">
+        <svg width="18" height="18" style="color:var(--text-4);flex-shrink:0"><use href="#i-search"/></svg>
+        <input placeholder="搜证件、保单、笔记…" onkeydown="if(event.key==='Enter'){document.getElementById('docSearch').value=this.value;go('docs')}" />
+      </div>
+
+      <div class="section-head" style="margin-top:0">
+        <span class="section-title">重要提醒<small id="alertCount"></small></span>
+        <span class="more" onclick="go('notes')">记事本 ›</span>
+      </div>
+      <div id="alertBox"></div>
+
+      <div class="section-head">
+        <span class="section-title">分类<small id="catCount"></small></span>
+        <span class="more" onclick="openCatManager()">管理 ›</span>
+      </div>
+      <div class="pills" id="homePills"></div>
+
+      <div class="section-head">
+        <span class="section-title">最近动态</span>
+        <span class="more" onclick="openIndex()">一键索引 ›</span>
+      </div>
+      <div class="feed" id="homeFeed"></div>
+    </section>
+
+    <!-- ---------- 资料库 ---------- -->
+    <section class="page" id="page-docs">
+      <div class="mhead">
+        <div class="hi" id="docCount">共 0 份资料</div>
+        <h1>资料库</h1>
+      </div>
+
+      <div class="msearch">
+        <svg width="18" height="18" style="color:var(--text-4);flex-shrink:0"><use href="#i-search"/></svg>
+        <input id="docSearch" placeholder="搜索标题、标签、成员" />
+      </div>
+
+      <div class="pills" id="docPills" style="margin-bottom:16px"></div>
+
+      <div class="split">
+        <div id="docListBox"></div>
+        <div class="detail-pane" id="docDetail">
+          <div class="detail-inner">
+            <div class="detail-empty">从左侧选择一份资料</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 相册 ---------- -->
+    <section class="page" id="page-albums">
+      <div class="mhead">
+        <div class="hi">原片存在百度网盘</div>
+        <h1>相册</h1>
+      </div>
+      <div class="pills" id="albumPills" style="margin-bottom:18px"></div>
+      <div class="alb-feed" id="albumBox"></div>
+    </section>
+
+    <!-- ---------- 记事本 ---------- -->
+    <section class="page" id="page-notes">
+      <div class="mhead">
+        <div class="hi" id="noteCount">共 0 条</div>
+        <h1>记事本</h1>
+      </div>
+
+      <div class="msearch">
+        <svg width="18" height="18" style="color:var(--text-4);flex-shrink:0"><use href="#i-search"/></svg>
+        <input id="noteSearch" placeholder="搜索笔记内容、标签" />
+      </div>
+
+      <div class="pills" id="notePills" style="margin-bottom:16px"></div>
+      <div id="noteListBox"></div>
+    </section>
+
+    <!-- ---------- 设备 ---------- -->
+    <section class="page" id="page-devices">
+      <div class="mhead">
+        <div class="hi" id="devCount">4 台设备 · 3 台在线</div>
+        <h1>设备</h1>
+      </div>
+
+      <div class="hintcard" style="margin-bottom:18px">
+        部分设备要中转。<b>摄像头、空调</b>可直连，<b>晾衣架、电视</b>看型号。系统本身不破解厂商 App，通过 Home Assistant 统一接入后在这里展示和控制。
+      </div>
+
+      <div class="section-head" style="margin-top:0"><span class="section-title">全部设备</span></div>
+      <div class="devgrid" id="devGrid"></div>
+    </section>
+
+    <!-- ---------- 成员 ---------- -->
+    <section class="page" id="page-members">
+      <div class="mhead">
+        <div class="hi">4 位家庭成员</div>
+        <h1>成员</h1>
+      </div>
+      <div class="member-grid" id="memberGrid"></div>
+      <div class="section-head"><span class="section-title">按成员查看</span></div>
+      <div id="memberDetail"></div>
+    </section>
+
+    <!-- ---------- 设置 ---------- -->
+    <section class="page" id="page-mine">
+      <div class="mhead">
+        <div class="hi">数据与提醒</div>
+        <h1>设置</h1>
+      </div>
+
+      <div class="backup-hero">
+        <div class="lb">已备份资料</div>
+        <div class="big">4.6 GB</div>
+        <div class="sm">今天 20:42 同步 · 自动备份已开启</div>
+        <div class="bar2"><i style="width:73%"></i></div>
+        <div class="sm" style="margin-top:8px">百度网盘剩余 1.4 TB</div>
+      </div>
+
+      <div class="section-head"><span class="section-title">推送通知</span></div>
+      <div class="card pad">
+        <div class="rowline"><span class="lb"><svg width="17" height="17"><use href="#i-bell"/></svg>浏览器推送</span><button class="sw on" onclick="this.classList.toggle('on')"></button></div>
+        <div class="rowline"><span class="lb"><svg width="17" height="17"><use href="#i-send"/></svg>飞书机器人</span><button class="sw on" onclick="this.classList.toggle('on')"></button></div>
+        <div class="rowline"><span class="lb"><svg width="17" height="17"><use href="#i-file"/></svg>邮件备份摘要</span><button class="sw" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+
+      <div class="section-head"><span class="section-title">提醒场景</span></div>
+      <div class="card pad">
+        <div class="rowline"><span class="lb">重要记事到点提醒</span><button class="sw on" onclick="this.classList.toggle('on')"></button></div>
+        <div class="rowline"><span class="lb">证件 / 保单到期（提前 30 天）</span><button class="sw on" onclick="this.classList.toggle('on')"></button></div>
+        <div class="rowline"><span class="lb">网盘链接失效</span><button class="sw on" onclick="this.classList.toggle('on')"></button></div>
+        <div class="rowline"><span class="lb">每周资料摘要</span><button class="sw" onclick="this.classList.toggle('on')"></button></div>
+        <div class="rowline"><span class="lb">免打扰时段</span><span class="tag">22:00 – 08:00</span></div>
+      </div>
+
+      <div class="section-head"><span class="section-title">资料与设备</span></div>
+      <div class="card pad">
+        <div class="rowline" onclick="openCatManager()" style="cursor:pointer"><span class="lb"><svg width="17" height="17"><use href="#i-tag"/></svg>分类管理</span><span class="more">管理 ›</span></div>
+        <div class="rowline" onclick="go('members')" style="cursor:pointer"><span class="lb"><svg width="17" height="17"><use href="#i-users"/></svg>家庭成员</span><span class="more">4 人 ›</span></div>
+        <div class="rowline" onclick="go('devices')" style="cursor:pointer"><span class="lb"><svg width="17" height="17"><use href="#i-cpu"/></svg>家庭设备</span><span class="more">4 台 ›</span></div>
+        <div class="rowline"><span class="lb"><svg width="17" height="17"><use href="#i-cloud"/></svg>备份明细</span><span class="tag green">4.6 GB</span></div>
+        <div class="rowline"><span class="lb"><svg width="17" height="17"><use href="#i-export"/></svg>导出全库索引</span><span class="more">导出 ›</span></div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- ==================== 底部导航（移动） ==================== -->
+<nav class="bottomnav">
+  <button class="bnav active" data-page="home"><svg><use href="#i-home"/></svg>首页</button>
+  <button class="bnav" data-page="docs"><svg><use href="#i-folder"/></svg>资料</button>
+  <button class="bnav" data-page="albums"><svg><use href="#i-image"/></svg>相册</button>
+  <button class="bnav" data-page="notes"><svg><use href="#i-note"/></svg>记事<span class="nb hide" id="noteBadge"></span></button>
+  <button class="bnav" data-page="mine"><svg><use href="#i-gear"/></svg>我的</button>
+</nav>
+
+<button class="fab" onclick="fabAction()"><svg width="22" height="22"><use href="#i-plus"/></svg></button>
+
+<!-- ==================== 索引 ==================== -->
+<div class="mask" id="idxMask" onclick="if(event.target===this)closeMask('idxMask')">
+  <div class="sheet">
+    <div class="grip"></div>
+    <h3>全库索引</h3>
+    <div class="sub">三个维度直达，最多两步找到任何东西</div>
+    <div id="idxContent"></div>
+  </div>
+</div>
+
+<!-- ==================== 分类管理 ==================== -->
+<div class="mask" id="catMask" onclick="if(event.target===this)closeMask('catMask')">
+  <div class="sheet">
+    <div class="grip"></div>
+    <h3>分类管理</h3>
+    <div class="sub">自定义分类，名称、图标、颜色都能改</div>
+    <div id="catManageList"></div>
+    <div id="catForm" class="hide" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--line)">
+      <div class="field"><label>分类名称</label><input type="text" id="newCatName" placeholder="例如：宠物、车辆、装修" /></div>
+      <div class="field"><label>选择图标</label><div class="icon-pick" id="iconPick"></div></div>
+      <div class="field"><label>选择颜色</label><div class="color-pick" id="colorPick"></div></div>
+      <div class="bar-actions">
+        <button class="btn ghost" onclick="cancelCatForm()">取消</button>
+        <button class="btn primary" onclick="saveCat()">添加</button>
+      </div>
+    </div>
+    <div class="bar-actions" id="catAddBar">
+      <button class="btn primary" onclick="showCatForm()">＋ 新增分类</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 资料详情（移动端抽屉） ==================== -->
+<div class="mask" id="docMask" onclick="if(event.target===this)closeMask('docMask')">
+  <div class="sheet" id="docSheet"></div>
+</div>
+
+<!-- ==================== 相册详情 ==================== -->
+<div class="mask" id="albMask" onclick="if(event.target===this)closeMask('albMask')">
+  <div class="sheet" id="albSheet"></div>
+</div>
+
+<!-- ==================== 笔记编辑器 ==================== -->
+<div class="editor" id="noteEditor">
+  <div class="ed-top">
+    <button class="ed-back" onclick="closeEditor()"><svg width="16" height="16"><use href="#i-chev"/></svg>备忘录</button>
+    <button class="ed-done" onclick="closeEditor()">完成</button>
+  </div>
+  <div class="ed-scroll">
+    <input class="ed-title" id="ed_title" placeholder="标题" />
+    <textarea class="ed-body" id="ed_body" placeholder="开始输入…"></textarea>
+    <div class="ed-foot">
+      <input id="ed_tags" placeholder="添加标签，逗号分隔" style="flex:1;min-width:140px" />
+      <input type="datetime-local" id="ed_remind" style="font-size:12.5px;width:auto" />
+    </div>
+    <div style="height:28px"></div>
+  </div>
+  <div class="ed-tools">
+    <button class="ed-tool" onclick="toggleTodoAtCursor()">☐ 待办</button>
+    <button class="ed-tool" onclick="insertBullet()">· 列表</button>
+    <button class="ed-tool" id="edStar" onclick="toggleEditorStar()">☆ 重要</button>
+    <button class="ed-tool" id="edPin" onclick="toggleEditorPin()">置顶</button>
+  </div>
+</div>
+
+<input type="file" id="thumbInput" accept="image/*" multiple class="hide" />
+
+<script>
+/* ==========================================================
+   数据层
+   ========================================================== */
+const ICON_SET = ['idcard','file','shield','cap','wallet','brief','med','baby','tag','folder','image','heart'];
+const COLOR_SET = [
+  {c:'#1F4D42',bg:'#EAF1EE'},{c:'#C2703D',bg:'#FAF0E8'},{c:'#4A5FA8',bg:'#EBEEF9'},
+  {c:'#A03E5C',bg:'#FBEBF0'},{c:'#8A6A21',bg:'#FAF2DF'},{c:'#3E6E8E',bg:'#E9F1F6'},
+  {c:'#5C6B5A',bg:'#EEF2ED'},{c:'#6B5B7B',bg:'#F2EDF6'}
+];
+
+let CATS = [
+  {id:'c1',name:'证件',icon:'idcard',color:'#1F4D42',bg:'#EAF1EE'},
+  {id:'c2',name:'保单',icon:'shield',color:'#C2703D',bg:'#FAF0E8'},
+  {id:'c3',name:'合同',icon:'file',color:'#4A5FA8',bg:'#EBEEF9'},
+  {id:'c4',name:'医疗',icon:'med',color:'#A03E5C',bg:'#FBEBF0'},
+  {id:'c5',name:'教育',icon:'cap',color:'#8A6A21',bg:'#FAF2DF'},
+  {id:'c6',name:'财务',icon:'wallet',color:'#3E6E8E',bg:'#E9F1F6'},
+  {id:'c7',name:'工作',icon:'brief',color:'#5C6B5A',bg:'#EEF2ED'}
+];
+
+const MEMBERS = [
+  {id:'me',name:'我',role:'管理员',ini:'我',color:'#1F4D42',bg:'#EAF1EE',docs:34,albums:8},
+  {id:'wife',name:'太太',role:'成员',ini:'妻',color:'#C2703D',bg:'#FAF0E8',docs:21,albums:11},
+  {id:'kid',name:'女儿',role:'小孩',ini:'女',color:'#A03E5C',bg:'#FBEBF0',docs:9,albums:16},
+  {id:'dad',name:'父亲',role:'成员',ini:'父',color:'#4A5FA8',bg:'#EBEEF9',docs:14,albums:2}
+];
+
+let DOCS = [
+  {id:1,title:'房屋产权证 · 南沙',cat:'c1',member:'me',date:'2026-11-20',tags:['重要'],size:'2.4 MB',note:'穗房权证 2021 号，抵押状态：已结清'},
+  {id:2,title:'女儿出生医学证明',cat:'c1',member:'kid',date:'2026-10-08',tags:['原件扫描'],size:'1.1 MB',note:'广州南沙妇幼保健院'},
+  {id:3,title:'重疾险保单 · 太太',cat:'c2',member:'wife',date:'2026-09-15',tags:['2027续费'],size:'860 KB',note:'保额 50 万，年缴 6800'},
+  {id:4,title:'车险 · 粤A 保单',cat:'c2',member:'me',date:'2026-09-02',tags:['待续'],size:'740 KB',note:'2027 年 9 月到期'},
+  {id:5,title:'劳动聘用合同',cat:'c3',member:'wife',date:'2026-08-26',tags:['临聘'],size:'1.6 MB',note:'南沙铁英学校'},
+  {id:6,title:'女儿疫苗接种记录',cat:'c4',member:'kid',date:'2026-08-11',tags:['下次12-20'],size:'520 KB',note:'麻腮风第二针待接种'},
+  {id:7,title:'父亲体检报告 2026',cat:'c4',member:'dad',date:'2026-07-30',tags:['高血压'],size:'3.2 MB',note:'血压 163/65，心电图异常'},
+  {id:8,title:'房贷还款计划表',cat:'c6',member:'me',date:'2026-07-12',tags:['月度'],size:'120 KB',note:'商贷 30 年，等额本息'},
+  {id:9,title:'幼儿园入园材料',cat:'c5',member:'kid',date:'2026-06-18',tags:['待补'],size:'980 KB',note:'需补交疫苗本复印件'},
+  {id:10,title:'项目验收文档 · SAPP',cat:'c7',member:'me',date:'2026-06-05',tags:['二期'],size:'5.8 MB',note:'含测试报告与上线清单'}
+];
+
+let ALBUMS = [
+  {id:1,name:'2026 春节 · 天水',date:'2026-02-10',photos:186,videos:12,status:'ok',tag:'女儿成长',tint:['#E4EDE9','#F3F0E8'],icon:'home',h:0.72},
+  {id:2,name:'女儿两岁生日',date:'2026-05-18',photos:64,videos:5,status:'ok',tag:'女儿成长',tint:['#F7E9DF','#FBF3EE'],icon:'baby',h:1.12},
+  {id:3,name:'第一次去海边',date:'2026-07-22',photos:92,videos:8,status:'ok',tag:'女儿成长',tint:['#DDE9EF','#EEF4F7'],icon:'image',h:0.82},
+  {id:4,name:'国庆 · 南沙湿地',date:'2026-10-03',photos:120,videos:14,status:'bad',tag:'家庭旅行',tint:['#E8EDDF','#F4F3E9'],icon:'image',h:1.06},
+  {id:5,name:'日常碎片 2026 秋',date:'2026-11-01',photos:243,videos:3,status:'ok',tag:'日常',tint:['#F2E8E4','#F8F2EF'],icon:'camera',h:0.78},
+  {id:6,name:'公司团建',date:'2026-09-12',photos:48,videos:0,status:'mid',tag:'工作活动',tint:['#E8EAEF','#F3F4F7'],icon:'brief',h:0.95}
+];
+
+let NOTES = [
+  {id:1,title:'女儿的疫苗本复印件要交',body:'幼儿园下周一收。\n☐ 复印疫苗本首页\n☐ 复印接种记录页\n☑ 已和班主任李老师确认',tags:['孩子','待办'],pinned:true,important:true,remind:'2026-12-09T09:00',updated:'今天 08:12'},
+  {id:2,title:'房贷 12 月还款日',body:'20 号前存够，卡里现在差 2000，周五转进去。',tags:['财务'],pinned:false,important:true,remind:'2026-12-19T20:00',updated:'昨天 21:40'},
+  {id:3,title:'父亲下次复查时间',body:'心内科，李主任门诊周二上午，提前一天挂号。',tags:['家人','医疗'],pinned:false,important:false,remind:'',updated:'12-05 14:20'},
+  {id:4,title:'SAPP 二期上线要点',body:'· 返配单据要按财年过滤\n· Trade pack 洗数逻辑和 BA 再确认一次\n· 灰度先切 2 家门店',tags:['工作'],pinned:true,important:false,remind:'',updated:'12-04 19:05'},
+  {id:5,title:'周末想做的事',body:'带女儿去南沙湿地，天气好就野餐。',tags:['生活'],pinned:false,important:false,remind:'',updated:'12-03 10:30'}
+];
+
+const TODOS = [
+  {icon:'idcard',c:'#A03E5C',bg:'#FBEDEC',title:'身份证即将到期',sub:'2027-01-22 到期 · 建议提前 3 个月换证',days:'45 天',red:false},
+  {icon:'shield',c:'#C2703D',bg:'#FBF3E4',title:'重疾险续费提醒',sub:'太太 · 保额 50 万',days:'83 天',red:false},
+  {icon:'med',c:'#C0392B',bg:'#FBEDEC',title:'女儿疫苗下一针',sub:'麻腮风 · 南沙社区卫生中心',days:'12 天',red:true}
+];
+
+const DEVICES = [
+  {id:'cam',name:'门口摄像头',brand:'TP-Link',room:'玄关',sec:'安防',online:true,icon:'camera',
+   color:'#1F4D42',bg:'#EAF1EE',status:'在线 · 今日 12 次移动侦测',act:'查看画面',dim:false},
+  {id:'ac',name:'主卧空调',brand:'美的',room:'主卧',sec:'环境',online:true,icon:'ac',
+   color:'#3E6E8E',bg:'#E9F1F6',status:'制冷 26°C · 风速自动',act:'关机',dim:false},
+  {id:'rack',name:'阳台晾衣架',brand:'好太太',room:'阳台',sec:'生活',online:false,icon:'rack',
+   color:'#8A6A21',bg:'#FAF2DF',status:'离线 · 需接入网关',act:'待接入',dim:true},
+  {id:'tv',name:'客厅电视',brand:'TCL',room:'客厅',sec:'影音',online:true,icon:'tv',
+   color:'#5C6B5A',bg:'#EEF2ED',status:'待机 · 可遥控',act:'开机',dim:false}
+];
+
+/* ==========================================================
+   工具
+   ========================================================== */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const catOf = id => CATS.find(c => c.id === id) || CATS[0];
+const memOf = id => MEMBERS.find(m => m.id === id) || MEMBERS[0];
+const ico = (n, s = 18) => `<svg width="${s}" height="${s}"><use href="#i-${n}"/></svg>`;
+const isDesktop = () => window.innerWidth >= 1200;
+
+let curCat = 'all', curAlbumTag = '全部', curNoteFilter = 'all', curPage = 'home', curDocId = null;
+
+/* ==========================================================
+   首页
+   ========================================================== */
+function renderGreeting(){
+  const h = new Date().getHours();
+  $('#greeting').textContent = h < 6 ? '凌晨好' : h < 11 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好';
+}
+
+function renderAlerts(){
+  const important = NOTES.filter(n => n.important);
+  const cards = [];
+
+  important.forEach(n => {
+    cards.push(`<div class="alert">
+      <div class="alert-ico" style="background:var(--accent-soft);color:var(--accent)">${ico('note',17)}</div>
+      <div class="alert-main">
+        <div class="alert-t">${esc(n.title)}</div>
+        <div class="alert-s">${n.remind ? fmtRemind(n.remind) : '记事 · ' + esc(n.updated)}</div>
+      </div>
+      <span class="tag amber" style="flex-shrink:0">重要</span>
+    </div>`);
+  });
+
+  TODOS.forEach(t => {
+    cards.push(`<div class="alert">
+      <div class="alert-ico" style="background:${t.bg};color:${t.c}">${ico(t.icon,17)}</div>
+      <div class="alert-main">
+        <div class="alert-t">${esc(t.title)}</div>
+        <div class="alert-s">${esc(t.sub)}</div>
+      </div>
+      <div class="alert-d ${t.red ? 'red' : ''}">${esc(t.days)}</div>
+    </div>`);
+  });
+
+  $('#alertBox').innerHTML = cards.join('');
+  $('#alertCount').textContent = `${cards.length} 项`;
+
+  const badgeVisible = important.length > 0;
+  ['noteBadge','navBadge'].forEach(id => {
+    const el = $('#' + id);
+    if (!el) return;
+    el.textContent = important.length;
+    el.classList.toggle('hide', !badgeVisible);
+  });
+}
+
+function fmtRemind(v){
+  if (!v) return '';
+  const d = new Date(v);
+  const now = new Date('2026-12-08T20:00');
+  const diff = Math.round((d - now) / 86400000);
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mm = String(d.getMinutes()).padStart(2,'0');
+  const mmdd = `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  if (diff === 0) return `今天 ${hh}:${mm} 提醒`;
+  if (diff === 1) return `明天 ${hh}:${mm} 提醒`;
+  return `${mmdd} ${hh}:${mm} 提醒`;
+}
+
+function renderHomePills(){
+  const counts = {};
+  DOCS.forEach(d => counts[d.cat] = (counts[d.cat]||0)+1);
+  $('#homePills').innerHTML = CATS.map(c => `
+    <button class="pill" onclick="jumpCat('${c.id}')">
+      <span style="color:${c.color};display:flex">${ico(c.icon,15)}</span>
+      ${esc(c.name)}<span class="n">${counts[c.id]||0}</span>
+    </button>`).join('') +
+    `<button class="pill" onclick="openCatManager()"><span style="color:var(--text-3);display:flex">${ico('plus',14)}</span>新增</button>`;
+  $('#catCount').textContent = `${CATS.length} 个`;
+  $('#docCount').textContent = `共 ${DOCS.length} 份资料`;
+}
+
+function renderHomeFeed(){
+  const items = [];
+
+  ALBUMS.slice(0,4).forEach(a => {
+    const cls = a.status === 'ok' ? 'ok' : a.status === 'bad' ? 'bad' : 'mid';
+    items.push(`<div class="fcard" onclick="openAlbum(${a.id})">
+      <div class="fcard-img" style="height:${Math.round(150 * a.h)}px;background:linear-gradient(150deg,${a.tint[0]},${a.tint[1]});display:grid;place-items:center">
+        <svg width="30" height="30" style="color:#8FA69D;opacity:.75"><use href="#i-${a.icon}"/></svg>
+        <span class="fcard-badge">${esc(a.tag)}</span>
+      </div>
+      <div class="fcard-body">
+        <div class="fcard-title">${esc(a.name)}</div>
+        <div class="fcard-meta"><span class="dot ${cls}"></span>${a.photos} 张 · ${a.date.slice(0,7)}</div>
+      </div>
+    </div>`);
+  });
+
+  DOCS.slice(0,4).forEach(d => {
+    const c = catOf(d.cat), m = memOf(d.member);
+    items.push(`<div class="fcard" onclick="go('docs');selectDoc(${d.id})">
+      <div class="fcard-body">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <div style="width:30px;height:30px;border-radius:8px;background:${c.bg};color:${c.color};display:grid;place-items:center;flex-shrink:0">${ico(c.icon,15)}</div>
+          <span class="tag">${esc(c.name)}</span>
+        </div>
+        <div class="fcard-title" style="white-space:normal;line-height:1.45">${esc(d.title)}</div>
+        <div class="fcard-meta">${esc(m.name)} · ${esc(d.date)}</div>
+      </div>
+    </div>`);
+  });
+
+  NOTES.filter(n => !n.important).slice(0,2).forEach(n => {
+    items.push(`<div class="fcard" onclick="editNote(${n.id})">
+      <div class="fcard-body">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:7px">
+          <span class="tag green">笔记</span>
+          ${n.pinned ? `<span style="color:var(--accent);display:flex">${ico('pin',12)}</span>` : ''}
+        </div>
+        <div class="fcard-title" style="white-space:normal;line-height:1.45">${esc(n.title)}</div>
+        <div class="fcard-meta" style="margin-top:7px;line-height:1.5">${esc((n.body||'').replace(/\n/g,' ').slice(0,40))}</div>
+      </div>
+    </div>`);
+  });
+
+  $('#homeFeed').innerHTML = items.slice(0, 8).join('');
+}
+
+/* ==========================================================
+   资料库
+   ========================================================== */
+function renderDocPills(){
+  const items = [{id:'all',name:'全部'}].concat(CATS.map(c => ({id:c.id,name:c.name})));
+  $('#docPills').innerHTML = items.map(c =>
+    `<button class="pill ${c.id===curCat?'active':''}" onclick="setCat('${c.id}')">${esc(c.name)}</button>`).join('');
+}
+function setCat(id){ curCat = id; renderDocPills(); renderDocs(); }
+
+function renderDocs(){
+  const kw = ($('#docSearch').value || '').toLowerCase();
+  const list = DOCS.filter(d =>
+    (curCat === 'all' || d.cat === curCat) &&
+    (!kw || [d.title, memOf(d.member).name, ...d.tags].join(' ').toLowerCase().includes(kw)));
+
+  const box = $('#docListBox');
+  if (!list.length) {
+    box.innerHTML = `<div style="padding:56px 0;text-align:center;color:var(--text-4);font-size:13px">没有匹配的资料</div>`;
+    return;
+  }
+
+  box.innerHTML = list.map(d => {
+    const c = catOf(d.cat), m = memOf(d.member);
+    return `<div class="docrow ${curDocId===d.id?'sel':''}" onclick="selectDoc(${d.id})">
+      <div class="docrow-ico" style="background:${c.bg};color:${c.color}">${ico(c.icon,18)}</div>
+      <div class="docrow-main">
+        <div class="docrow-t">${esc(d.title)}</div>
+        <div class="docrow-s">
+          <span class="tag green">${esc(m.name)}</span>
+          <span class="tag">${esc(c.name)}</span>
+          <span>${esc(d.date)}</span>
+        </div>
+      </div>
+      <svg class="chev" width="15" height="15"><use href="#i-chev"/></svg>
+    </div>`;
+  }).join('');
+
+  if (isDesktop()) {
+    if (!list.some(d => d.id === curDocId)) curDocId = list[0] ? list[0].id : null;
+    renderDocDetail();
+  }
+}
+
+function selectDoc(id){
+  curDocId = id;
+  const d = DOCS.find(x => x.id === id);
+  if (!d) return;
+  if (isDesktop()) { renderDocs(); return; }
+
+  const c = catOf(d.cat), m = memOf(d.member);
+  $('#docSheet').innerHTML = `
+    <div class="grip"></div>
+    <h3>${esc(d.title)}</h3>
+    <div class="sub">${esc(c.name)} · ${esc(m.name)} · ${esc(d.date)}</div>
+    <div class="rowline"><span class="lb">文件大小</span><span style="font-weight:500">${esc(d.size||'—')}</span></div>
+    <div class="rowline"><span class="lb">加密状态</span><span class="tag green">AES-256</span></div>
+    <div style="font-size:13px;color:var(--text-2);line-height:1.65;margin-top:14px">${esc(d.note||'—')}</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:12px">
+      ${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
+    </div>
+    <div class="bar-actions">
+      <button class="btn ghost" onclick="closeMask('docMask')">关闭</button>
+      <button class="btn primary">下载</button>
+    </div>`;
+  openMask('docMask');
+}
+
+function renderDocDetail(){
+  const d = DOCS.find(x => x.id === curDocId);
+  const pane = $('#docDetail');
+  if (!pane) return;
+  if (!d) {
+    pane.innerHTML = `<div class="detail-inner"><div class="detail-empty">从左侧选择一份资料</div></div>`;
+    return;
+  }
+  const c = catOf(d.cat), m = memOf(d.member);
+  pane.innerHTML = `
+    <div class="detail-inner">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <div style="width:44px;height:44px;border-radius:11px;background:${c.bg};color:${c.color};display:grid;place-items:center;flex-shrink:0">${ico(c.icon,20)}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:15.5px;font-weight:650;letter-spacing:-.3px;line-height:1.4">${esc(d.title)}</div>
+          <div style="font-size:11.5px;color:var(--text-3);margin-top:3px">${esc(c.name)} · ${esc(m.name)}</div>
+        </div>
+      </div>
+
+      <div class="rowline"><span class="lb">归属成员</span><span style="font-weight:500">${esc(m.name)}</span></div>
+      <div class="rowline"><span class="lb">归档日期</span><span style="font-weight:500">${esc(d.date)}</span></div>
+      <div class="rowline"><span class="lb">文件大小</span><span style="font-weight:500">${esc(d.size||'—')}</span></div>
+      <div class="rowline"><span class="lb">加密状态</span><span class="tag green">AES-256</span></div>
+
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+        <div style="font-size:11px;color:var(--text-3);font-weight:600;letter-spacing:.4px;margin-bottom:7px">备注</div>
+        <div style="font-size:13px;color:var(--text-2);line-height:1.65">${esc(d.note||'—')}</div>
+      </div>
+
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:14px">
+        ${d.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:20px">
+        <button class="btn primary" style="flex:1">下载原文件</button>
+        <button class="btn">编辑</button>
+      </div>
+    </div>`;
+}
+
+/* ==========================================================
+   相册
+   ========================================================== */
+function renderAlbumPills(){
+  const tags = ['全部', ...new Set(ALBUMS.map(a => a.tag))];
+  $('#albumPills').innerHTML = tags.map(t =>
+    `<button class="pill ${t===curAlbumTag?'active':''}" onclick="setAlbumTag('${t}')">${esc(t)}</button>`).join('');
+}
+function setAlbumTag(t){ curAlbumTag = t; renderAlbumPills(); renderAlbums(); }
+
+function renderAlbums(){
+  const list = curAlbumTag === '全部' ? ALBUMS : ALBUMS.filter(a => a.tag === curAlbumTag);
+  $('#albumBox').innerHTML = list.map(a => {
+    const cls = a.status === 'ok' ? 'ok' : a.status === 'bad' ? 'bad' : 'mid';
+    const st = a.status === 'ok' ? '链接正常' : a.status === 'bad' ? '链接失效' : '待检测';
+    return `<div class="acard" onclick="openAlbum(${a.id})">
+      <div class="acover" style="height:${Math.round(160*a.h)}px;background:linear-gradient(150deg,${a.tint[0]},${a.tint[1]})">
+        <svg width="32" height="32" style="color:#8FA69D;opacity:.7"><use href="#i-${a.icon}"/></svg>
+        <span class="acbadge">${esc(a.tag)}</span>
+      </div>
+      <div class="acbody">
+        <div class="acname">${esc(a.name)}</div>
+        <div class="acmeta"><span class="dot ${cls}"></span>${a.photos} 张 · ${a.videos} 视频 · ${st}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openAlbum(id){
+  const a = ALBUMS.find(x => x.id === id);
+  if (!a) return;
+  const cls = a.status === 'ok' ? 'ok' : a.status === 'bad' ? 'bad' : 'mid';
+  const st = a.status === 'ok' ? '链接正常' : a.status === 'bad' ? '链接失效，需要更新' : '尚未检测';
+
+  $('#albSheet').innerHTML = `
+    <div class="grip"></div>
+    <div style="width:100%;aspect-ratio:16/9;border-radius:12px;background:linear-gradient(150deg,${a.tint[0]},${a.tint[1]});display:grid;place-items:center;margin-bottom:16px">
+      <svg width="44" height="44" style="color:#8FA69D"><use href="#i-${a.icon}"/></svg>
+    </div>
+    <h3 style="margin-bottom:5px">${esc(a.name)}</h3>
+    <div class="sub">${a.date} · ${a.photos} 张照片 · ${a.videos} 个视频</div>
+    <div style="display:flex;align-items:center;gap:7px;font-size:12.5px;margin-bottom:6px">
+      <span class="dot ${cls}"></span><span style="color:var(--text-2)">${st}</span>
+    </div>
+    <div class="linkbox">
+      <svg width="16" height="16" style="color:var(--text-3);flex-shrink:0"><use href="#i-link"/></svg>
+      <div class="url">https://pan.baidu.com/s/1aBcDeFgHi</div>
+      <button class="btn ghost" style="padding:5px 9px;font-size:11.5px" onclick="alert('已复制链接和提取码')">复制</button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px">
+      <span style="font-size:13px;font-weight:650">缩略图</span>
+      <button class="btn ghost" style="padding:5px 10px;font-size:12px;color:var(--brand)" onclick="pickThumbs()">${ico('upload',13)} 批量导入</button>
+    </div>
+    <div class="thumbgrid" id="thumbGrid"></div>
+    <p style="font-size:11px;color:var(--text-4);margin-top:9px;line-height:1.6">选手机原图，自动压缩成 400px 缩略图存进来，原片留在网盘不动。</p>
+    <div class="bar-actions">
+      <button class="btn ghost" onclick="closeMask('albMask')">关闭</button>
+      ${a.status === 'bad'
+        ? `<button class="btn primary" onclick="alert('打开更新链接表单')">更新链接</button>`
+        : `<button class="btn primary" onclick="alert('在百度网盘打开')">打开网盘</button>`}
+    </div>`;
+  renderThumbs();
+  openMask('albMask');
+}
+
+const curThumbs = {};
+let curAlbumId = null;
+
+function renderThumbs(){
+  const thumbs = curThumbs[curAlbumId] || [];
+  const box = $('#thumbGrid');
+  if (!box) return;
+  box.innerHTML = thumbs.map(t => `<div class="thumbitem"><img src="${t}"/></div>`).join('') +
+    `<button class="thumb-add" onclick="pickThumbs()">${ico('plus',16)}</button>`;
+}
+function pickThumbs(){ $('#thumbInput').click(); }
+
+$('#thumbInput').addEventListener('change', async e => {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  curThumbs[curAlbumId] = curThumbs[curAlbumId] || [];
+  for (const f of files.slice(0, 24)) {
+    const blob = await compressImage(f, 400, 0.72);
+    curThumbs[curAlbumId].push(URL.createObjectURL(blob));
+  }
+  renderThumbs();
+  e.target.value = '';
+});
+
+function compressImage(file, maxSide = 400, q = 0.72){
+  return new Promise(resolve => {
+    const img = new Image();
+    const src = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s);
+      c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => { URL.revokeObjectURL(src); resolve(b); }, 'image/jpeg', q);
+    };
+    img.src = src;
+  });
+}
+
+/* ==========================================================
+   记事本
+   ========================================================== */
+function renderNotePills(){
+  const items = [{id:'all',name:'全部'},{id:'important',name:'重要'},{id:'pinned',name:'置顶'}]
+    .concat([...new Set(NOTES.flatMap(n => n.tags))].map(t => ({id:'tag:'+t,name:t})));
+  $('#notePills').innerHTML = items.map(c =>
+    `<button class="pill ${c.id===curNoteFilter?'active':''}" onclick="setNoteFilter('${c.id}')">${esc(c.name)}</button>`).join('');
+}
+function setNoteFilter(id){ curNoteFilter = id; renderNotePills(); renderNotes(); }
+
+function renderNotes(){
+  const kw = ($('#noteSearch').value || '').toLowerCase();
+  let list = NOTES.slice();
+  if (curNoteFilter === 'important') list = list.filter(n => n.important);
+  else if (curNoteFilter === 'pinned') list = list.filter(n => n.pinned);
+  else if (curNoteFilter.startsWith('tag:')) list = list.filter(n => n.tags.includes(curNoteFilter.slice(4)));
+  if (kw) list = list.filter(n => [n.title,n.body,...n.tags].join(' ').toLowerCase().includes(kw));
+  list.sort((a,b) => (b.pinned?1:0)-(a.pinned?1:0));
+
+  $('#noteCount').textContent = `共 ${NOTES.length} 条笔记`;
+
+  const box = $('#noteListBox');
+  if (!list.length) {
+    box.innerHTML = `<div style="padding:56px 0;text-align:center;color:var(--text-4);font-size:13px">还没有笔记，点右下角新建</div>`;
+    return;
+  }
+
+  const previewOf = n => (n.body||'').split('\n')
+    .map(l => l.replace(/^[☐☑·\-]\s*/, '').trim()).filter(Boolean).slice(0,2).join(' ') || '无附加文字';
+
+  box.innerHTML = `<div class="nlist">` + list.map(n => `
+    <div class="nrow" onclick="editNote(${n.id})">
+      <div class="nrow-t">
+        ${n.pinned ? `<span style="color:var(--accent);flex-shrink:0;display:flex">${ico('pin',12)}</span>` : ''}
+        ${n.important ? `<span style="color:var(--accent);flex-shrink:0;display:flex">${ico('star',11)}</span>` : ''}
+        <span>${esc(n.title)}</span>
+      </div>
+      <div class="nrow-p">${esc(previewOf(n))}</div>
+      <div class="nrow-m">
+        <span>${esc(n.updated)}</span>
+        ${n.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}
+        ${n.remind ? `<span class="tag amber">${esc(fmtRemind(n.remind))}</span>` : ''}
+      </div>
+    </div>`).join('') + `</div>`;
+}
+
+let editingNoteId = null;
+let edState = { important:false, pinned:false };
+
+function newNote(){
+  editingNoteId = null;
+  edState = { important:false, pinned:false };
+  $('#ed_title').value = '';
+  $('#ed_body').value = '';
+  $('#ed_tags').value = '';
+  $('#ed_remind').value = '';
+  updateEditorTools();
+  $('#noteEditor').classList.add('open');
+  setTimeout(() => { if (window.innerWidth >= 1024) $('#ed_title').focus(); }, 140);
+}
+
+function editNote(id){
+  const n = NOTES.find(x => x.id === id);
+  if (!n) return;
+  editingNoteId = id;
+  edState = { important: !!n.important, pinned: !!n.pinned };
+  $('#ed_title').value = n.title;
+  $('#ed_body').value = n.body || '';
+  $('#ed_tags').value = (n.tags||[]).join(', ');
+  $('#ed_remind').value = n.remind || '';
+  updateEditorTools();
+  $('#noteEditor').classList.add('open');
+}
+
+function updateEditorTools(){
+  const star = $('#edStar'), pin = $('#edPin');
+  star.textContent = edState.important ? '★ 重要' : '☆ 重要';
+  star.classList.toggle('on', edState.important);
+  pin.textContent = edState.pinned ? '已置顶' : '置顶';
+  pin.classList.toggle('on', edState.pinned);
+}
+function toggleEditorStar(){ edState.important = !edState.important; updateEditorTools(); }
+function toggleEditorPin(){ edState.pinned = !edState.pinned; updateEditorTools(); }
+
+function closeEditor(){ saveEditor(); $('#noteEditor').classList.remove('open'); }
+
+function saveEditor(){
+  const title = $('#ed_title').value.trim();
+  const body = $('#ed_body').value;
+  if (!title && !body.trim()) return;
+  const payload = {
+    title: title || '未命名',
+    body,
+    tags: $('#ed_tags').value.split(',').map(s => s.trim()).filter(Boolean),
+    remind: $('#ed_remind').value || '',
+    important: edState.important,
+    pinned: edState.pinned,
+    updated: '刚刚'
+  };
+  if (editingNoteId) {
+    const n = NOTES.find(x => x.id === editingNoteId);
+    if (n) Object.assign(n, payload);
+  } else {
+    NOTES.unshift({ id: Date.now(), ...payload });
+  }
+  renderNotes(); renderAlerts(); renderNotePills(); renderHomeFeed();
+}
+
+function insertBullet(){
+  const ta = $('#ed_body');
+  const pos = ta.selectionStart, v = ta.value;
+  ta.value = v.slice(0,pos) + '· ' + v.slice(pos);
+  ta.focus();
+  ta.selectionStart = ta.selectionEnd = pos + 2;
+}
+
+function toggleTodoAtCursor(){
+  const ta = $('#ed_body');
+  const v = ta.value, pos = ta.selectionStart;
+  const lineStart = v.lastIndexOf('\n', pos-1) + 1;
+  const nl = v.indexOf('\n', pos);
+  const lineEnd = nl === -1 ? v.length : nl;
+  const line = v.slice(lineStart, lineEnd);
+  let newLine;
+  if (line.startsWith('☐ ')) newLine = '☑ ' + line.slice(2);
+  else if (line.startsWith('☑ ')) newLine = '☐ ' + line.slice(2);
+  else if (line.startsWith('· ')) newLine = '☐ ' + line.slice(2);
+  else newLine = '☐ ' + line;
+  ta.value = v.slice(0,lineStart) + newLine + v.slice(lineEnd);
+  ta.focus();
+  ta.selectionStart = ta.selectionEnd = Math.max(lineStart, pos + (newLine.length - line.length));
+}
+
+/* ==========================================================
+   设备 / 成员
+   ========================================================== */
+function renderDevices(){
+  $('#devGrid').innerHTML = DEVICES.map(d => `
+    <div class="devcard ${d.online?'':'off'}">
+      <div class="dev-top">
+        <div class="dev-ico" style="background:${d.bg};color:${d.color}">${ico(d.icon,17)}</div>
+        <div style="min-width:0">
+          <div class="dev-name">${esc(d.name)}</div>
+          <div class="dev-meta">${esc(d.brand)} · ${esc(d.room)}</div>
+        </div>
+      </div>
+      <div class="dev-status">${esc(d.status)}</div>
+      <div class="dev-act">
+        <span style="display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text-4)">
+          <span class="dot ${d.online?'ok':'bad'}"></span>${d.online?'在线':'离线'}
+        </span>
+        <button class="dev-btn ${d.dim?'dim':''}" onclick="devAction('${d.id}')">${esc(d.act)}</button>
+      </div>
+    </div>`).join('');
+  $('#devCount').textContent = `${DEVICES.length} 台设备 · ${DEVICES.filter(d=>d.online).length} 台在线`;
+}
+
+function devAction(id){
+  const d = DEVICES.find(x => x.id === id);
+  if (!d) return;
+  if (!d.online) { alert('「' + d.name + '」还没接入，需要先配置 Home Assistant'); return; }
+  alert('「' + d.name + '」：' + d.act + '\n\n接入 Home Assistant 后，这里会是真的控制指令。');
+}
+
+function renderMembers(){
+  $('#memberGrid').innerHTML = MEMBERS.map(m => `
+    <div class="mcard">
+      <div class="mavatar" style="background:${m.bg};color:${m.color}">${m.ini}</div>
+      <div class="mname">${esc(m.name)}</div>
+      <div class="mrole">${esc(m.role)}</div>
+      <div class="mstat">
+        <div><b>${m.docs}</b><span>份资料</span></div>
+        <div><b>${m.albums}</b><span>个相册</span></div>
+      </div>
+    </div>`).join('');
+
+  $('#memberDetail').innerHTML = MEMBERS.map(m => {
+    const ds = DOCS.filter(d => d.member === m.id);
+    if (!ds.length) return '';
+    return `<div style="margin-bottom:16px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <span style="font-weight:650;font-size:13px">${esc(m.name)}</span>
+        <span class="tag">${ds.length} 份</span>
+      </div>
+      <div class="card pad">
+        ${ds.map(d => {
+          const c = catOf(d.cat);
+          return `<div class="rowline" style="cursor:pointer" onclick="go('docs');selectDoc(${d.id})">
+            <span class="lb"><span style="width:26px;height:26px;border-radius:7px;background:${c.bg};color:${c.color};display:grid;place-items:center;flex-shrink:0">${ico(c.icon,13)}</span>${esc(d.title)}</span>
+            <span class="more">${esc(d.date.slice(5))} ›</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ==========================================================
+   索引 / 分类管理
+   ========================================================== */
+function openIndex(){
+  const byCat = CATS.map(c => {
+    const n = DOCS.filter(d => d.cat === c.id).length;
+    return `<button class="pill" onclick="closeMask('idxMask');jumpCat('${c.id}')" style="margin:0 6px 6px 0">
+      <span style="color:${c.color};display:flex">${ico(c.icon,14)}</span>${esc(c.name)}<span class="n">${n}</span></button>`;
+  }).join('');
+
+  const byMem = MEMBERS.map(m =>
+    `<button class="pill" onclick="closeMask('idxMask');go('members')" style="margin:0 6px 6px 0">${esc(m.name)}<span class="n">${m.docs+m.albums}</span></button>`).join('');
+
+  const byYear = Object.entries(
+    ALBUMS.reduce((acc,a) => { const y=a.date.slice(0,4); acc[y]=(acc[y]||0)+1; return acc; }, {})
+  ).sort().reverse().map(([y,n]) =>
+    `<button class="pill" onclick="closeMask('idxMask');go('albums')" style="margin:0 6px 6px 0">${y} 年<span class="n">${n}</span></button>`).join('');
+
+  $('#idxContent').innerHTML = `
+    <div style="margin-bottom:16px">
+      <div style="font-size:10.5px;color:var(--text-4);font-weight:600;letter-spacing:.9px;margin-bottom:8px">按类别</div>
+      <div>${byCat}</div>
+    </div>
+    <div style="margin-bottom:16px">
+      <div style="font-size:10.5px;color:var(--text-4);font-weight:600;letter-spacing:.9px;margin-bottom:8px">按成员</div>
+      <div>${byMem}</div>
+    </div>
+    <div style="margin-bottom:16px">
+      <div style="font-size:10.5px;color:var(--text-4);font-weight:600;letter-spacing:.9px;margin-bottom:8px">按时间</div>
+      <div>${byYear}</div>
+    </div>
+    <div>
+      <div style="font-size:10.5px;color:var(--text-4);font-weight:600;letter-spacing:.9px;margin-bottom:8px">快捷动作</div>
+      <div>
+        <button class="pill" onclick="closeMask('idxMask');newNote()" style="margin:0 6px 6px 0">${ico('note',14)} 新建笔记</button>
+        <button class="pill" onclick="closeMask('idxMask');go('mine')" style="margin:0 6px 6px 0">${ico('cloud',14)} 检查链接</button>
+        <button class="pill" onclick="closeMask('idxMask');openCatManager()" style="margin:0 6px 6px 0">${ico('tag',14)} 分类管理</button>
+      </div>
+    </div>`;
+  openMask('idxMask');
+}
+
+let pickIcon = 'tag', pickColor = 0;
+
+function openCatManager(){ renderCatManage(); openMask('catMask'); }
+
+function renderCatManage(){
+  const counts = {};
+  DOCS.forEach(d => counts[d.cat] = (counts[d.cat]||0)+1);
+  $('#catManageList').innerHTML = CATS.map(c => `
+    <div class="catrow">
+      <div style="width:38px;height:38px;border-radius:9px;background:${c.bg};color:${c.color};display:grid;place-items:center">${ico(c.icon,17)}</div>
+      <div class="nm">${esc(c.name)}</div>
+      <span class="ct">${counts[c.id]||0} 份</span>
+      <button class="btn ghost" style="padding:6px 9px" onclick="removeCat('${c.id}')">
+        <svg width="15" height="15" style="color:var(--bad)"><use href="#i-trash"/></svg>
+      </button>
+    </div>`).join('');
+}
+
+function showCatForm(){
+  $('#catForm').classList.remove('hide');
+  $('#catAddBar').classList.add('hide');
+  $('#newCatName').value = '';
+  pickIcon = 'tag'; pickColor = 0;
+  $('#iconPick').innerHTML = ICON_SET.map(n =>
+    `<button class="icon-opt ${n===pickIcon?'on':''}" data-icon="${n}" onclick="chooseIcon('${n}')">${ico(n,18)}</button>`).join('');
+  $('#colorPick').innerHTML = COLOR_SET.map((c,i) =>
+    `<button class="color-opt ${i===pickColor?'on':''}" style="background:${c.c}" onclick="chooseColor(${i})"></button>`).join('');
+}
+function cancelCatForm(){ $('#catForm').classList.add('hide'); $('#catAddBar').classList.remove('hide'); }
+function chooseIcon(n){ pickIcon = n; $$('#iconPick .icon-opt').forEach(b => b.classList.toggle('on', b.dataset.icon === n)); }
+function chooseColor(i){ pickColor = i; $$('#colorPick .color-opt').forEach((b,idx) => b.classList.toggle('on', idx === i)); }
+
+function saveCat(){
+  const name = $('#newCatName').value.trim();
+  if (!name) { alert('请填写分类名称'); return; }
+  if (CATS.some(c => c.name === name)) { alert('这个分类已经存在了'); return; }
+  const col = COLOR_SET[pickColor];
+  CATS.push({ id:'c'+Date.now(), name, icon:pickIcon, color:col.c, bg:col.bg });
+  cancelCatForm();
+  renderCatManage(); renderHomePills(); renderDocPills();
+}
+
+function removeCat(id){
+  const c = catOf(id);
+  const n = DOCS.filter(d => d.cat === id).length;
+  if (n > 0) { alert('「' + c.name + '」下还有 ' + n + ' 份资料，先移走才能删。'); return; }
+  if (!confirm('删除分类「' + c.name + '」？')) return;
+  CATS = CATS.filter(x => x.id !== id);
+  if (curCat === id) curCat = 'all';
+  renderCatManage(); renderHomePills(); renderDocPills(); renderDocs();
+}
+
+/* ==========================================================
+   路由
+   ========================================================== */
+function go(page){
+  curPage = page;
+  $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + page));
+  $$('.nav').forEach(n => n.classList.toggle('active', n.dataset.page === page));
+  $$('.bnav').forEach(n => n.classList.toggle('active', n.dataset.page === page));
+  $$('.fab').forEach(f => f.classList.toggle('hide', ['mine','members','devices','notes'].includes(page)));
+  window.scrollTo({ top:0, behavior:'instant' });
+  if (page === 'docs' && isDesktop() && curDocId === null) renderDocs();
+}
+
+function jumpCat(id){ setCat(id); go('docs'); }
+function openMask(id){ $('#'+id).classList.add('open'); }
+function closeMask(id){ $('#'+id).classList.remove('open'); }
+
+function fabAction(){
+  if (curPage === 'notes') newNote();
+  else if (curPage === 'albums') alert('新增相册：粘贴百度网盘链接');
+  else if (curPage === 'docs') alert('上传证件：选文件并填写信息');
+  else go('docs');
+}
+
+$$('.nav, .bnav').forEach(btn => btn.addEventListener('click', () => go(btn.dataset.page)));
+$('#docSearch').addEventListener('input', renderDocs);
+$('#noteSearch').addEventListener('input', renderNotes);
+$('#pcSearch').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    $('#docSearch').value = e.target.value;
+    curCat = 'all';
+    go('docs');
+    renderDocPills();
+    renderDocs();
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    const el = window.innerWidth >= 1024 ? $('#pcSearch') : document.querySelector('.msearch input');
+    if (el) el.focus();
+  }
+});
+
+let rt = null;
+window.addEventListener('resize', () => {
+  clearTimeout(rt);
+  rt = setTimeout(() => { renderDocs(); }, 180);
+});
+
+/* 启动 */
+renderGreeting();
+renderAlerts();
+renderHomePills();
+renderHomeFeed();
+renderDocPills();
+renderDocs();
+renderAlbumPills();
+renderAlbums();
+renderNotePills();
+renderNotes();
+renderDevices();
+renderMembers();
+</script>
+</body>
+</html>

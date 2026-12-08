@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F1E9" />
+  <meta name="description" content="家序 — 一家人的资料档案馆。按成员、分类与有效期整理，网盘链接与加密文件统一索引。" />
+  <title>家序 · 家庭资料档案馆</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/styles.css" />
+  <link rel="stylesheet" href="assets/views.css" />
+  <link rel="stylesheet" href="assets/overlays.css" />
+  <link rel="stylesheet" href="assets/responsive.css" />
+</head>
+<body>
+  <a class="skip-link" href="#viewRoot">跳到主要内容</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <rect width="40" height="40" rx="12" fill="#24483A"/>
+            <path d="M11 16.5 20 9l9 7.5" stroke="#F4EFE4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12.5 17v11.5h15V17" stroke="#F4EFE4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16.5 22.5h7M16.5 26h4.5" stroke="#D6A06F" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-word">
+          <strong>家序</strong>
+          <small>FAMILY ARCHIVE</small>
+        </span>
+      </div>
+
+      <button class="family-switcher" type="button" data-action="family-switch">
+        <span class="family-avatar-stack" aria-hidden="true">
+          <i style="--a:#DCE9DF;--c:#36624F">序</i>
+          <i style="--a:#E8EFF5;--c:#56728F">屿</i>
+          <i style="--a:#F5E6DB;--c:#A96547">满</i>
+        </span>
+        <span class="family-switcher-text">
+          <strong>小满一家</strong>
+          <small>家庭空间 · 5 位成员</small>
+        </span>
+        <span class="family-switcher-chevron" data-icon="chevron-down"></span>
+      </button>
+
+      <nav class="side-nav">
+        <p class="side-label">空间</p>
+        <button class="nav-item is-active" type="button" data-view="home">
+          <span data-icon="home"></span><span>总览</span>
+        </button>
+        <button class="nav-item" type="button" data-view="library">
+          <span data-icon="library"></span><span>资料库</span>
+          <span class="nav-count" id="navAssetCount">26</span>
+        </button>
+        <button class="nav-item" type="button" data-view="growth">
+          <span data-icon="sprout"></span><span>成长时光</span>
+        </button>
+        <button class="nav-item" type="button" data-view="notes">
+          <span data-icon="note"></span><span>记事本</span>
+          <span class="nav-count" id="navNoteCount">0</span>
+        </button>
+        <button class="nav-item" type="button" data-view="devices">
+          <span data-icon="cpu"></span><span>家庭设备</span>
+        </button>
+        <button class="nav-item" type="button" data-view="family">
+          <span data-icon="users"></span><span>家庭成员</span>
+        </button>
+        <button class="nav-item nav-item-accent" type="button" data-action="open-index">
+          <span data-icon="spark-index"></span><span>一键索引</span>
+          <span class="nav-kbd">⌘ I</span>
+        </button>
+      </nav>
+
+      <div class="side-categories">
+        <div class="side-label-row">
+          <p class="side-label">常用分类</p>
+          <button class="text-mini" type="button" data-action="manage-categories">管理</button>
+        </div>
+        <div id="sideCategoryList"></div>
+      </div>
+
+      <div class="side-bottom">
+        <div class="storage-mini">
+          <div class="storage-mini-head">
+            <span>存储空间</span>
+            <strong>312 MB <em>/ 1 GB</em></strong>
+          </div>
+          <div class="storage-track"><span style="width:31%"></span></div>
+          <small>8 个加密包 · 仅自己可见</small>
+        </div>
+        <button class="user-chip" type="button" data-action="open-profile">
+          <span class="avatar avatar-md" style="--a:#DCE9DF;--c:#36624F">序</span>
+          <span><strong>林序</strong><small>家庭管理员</small></span>
+          <span class="user-chip-more" data-icon="more"></span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="mobile-brand">
+          <span class="brand-mark brand-mark-sm" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="12" fill="#24483A"/>
+              <path d="M11 16.5 20 9l9 7.5" stroke="#F4EFE4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M12.5 17v11.5h15V17" stroke="#F4EFE4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M16.5 22.5h7M16.5 26h4.5" stroke="#D6A06F" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <strong>家序</strong>
+        </div>
+
+        <div class="topbar-context">
+          <span class="topbar-kicker">家庭空间</span>
+          <span class="topbar-divider">/</span>
+          <span class="topbar-page" id="topbarPage">总览</span>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="search-trigger" type="button" data-action="open-search" aria-label="搜索资料">
+            <span data-icon="search"></span>
+            <span class="search-trigger-copy">搜索全家的资料</span>
+            <kbd>⌘ K</kbd>
+          </button>
+          <button class="icon-btn notification-btn" type="button" data-action="open-notifications" aria-label="到期提醒">
+            <span data-icon="bell"></span>
+            <i class="notification-dot"></i>
+          </button>
+          <button class="avatar avatar-sm topbar-avatar" style="--a:#DCE9DF;--c:#36624F" type="button" data-action="open-profile" aria-label="账户菜单">序</button>
+        </div>
+      </header>
+
+      <div id="viewRoot" class="view-root" tabindex="-1"></div>
+    </main>
+  </div>
+
+  <nav class="bottom-nav" aria-label="移动端导航">
+    <button class="bottom-nav-item is-active" type="button" data-view="home">
+      <span data-icon="home"></span><span>首页</span>
+    </button>
+    <button class="bottom-nav-item" type="button" data-view="library">
+      <span data-icon="library"></span><span>资料</span>
+    </button>
+    <button class="bottom-add" type="button" data-action="open-add" aria-label="添加资料">
+      <span data-icon="plus"></span>
+    </button>
+    <button class="bottom-nav-item" type="button" data-view="notes">
+      <span data-icon="note"></span><span>记事</span>
+      <i class="bottom-nav-badge" id="bottomNoteBadge" hidden></i>
+    </button>
+    <button class="bottom-nav-item" type="button" data-view="mine">
+      <span data-icon="settings"></span><span>我的</span>
+    </button>
+  </nav>
+
+  <div id="overlayRoot"></div>
+  <div id="toastRoot" class="toast-root" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="assets/icons.js"></script>
+  <script src="assets/data.js"></script>
+  <script src="assets/vendor/solarlunar.min.js"></script>
+  <script src="assets/lunar.js"></script>
+  <script src="supabase/client/vault-core.js"></script>
+  <script src="assets/app.js"></script>
+  <script src="assets/cloud.js"></script>
+</body>
+</html>

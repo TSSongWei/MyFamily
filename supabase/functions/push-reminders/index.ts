@@ -238,6 +238,27 @@ async function collectAssets(now: Date, windowStart: Date, windowEnd: Date): Pro
   return out;
 }
 
+// Server酱标题上限约 32 字；把具体内容放进标题，
+// 这样即使不点开详情，微信通知里也能直接看到提醒的是什么。
+const TITLE_LIMIT = 32;
+
+function clipTitle(text: string, max: number): string {
+  const value = String(text || '').replace(/\s+/g, ' ').trim();
+  if (max <= 0) return '';
+  if (value.length <= max) return value;
+  return value.slice(0, Math.max(0, max - 1)) + '…';
+}
+
+function buildTitle(candidates: Candidate[]): string {
+  const first = candidates[0];
+  const label = safeText(first?.title || '家庭提醒');
+  if (candidates.length <= 1) {
+    return `家序 · ${clipTitle(label, TITLE_LIMIT - '家序 · '.length)}`;
+  }
+  const suffix = ` 等 ${candidates.length} 条`;
+  return `家序 · ${clipTitle(label, TITLE_LIMIT - '家序 · '.length - suffix.length)}${suffix}`;
+}
+
 function buildDigest(candidates: Candidate[]): string {
   const groups = new Map<string, Candidate[]>();
   for (const item of candidates) {
@@ -366,7 +387,7 @@ Deno.serve(async (req) => {
 
         await sendServerChan(
           binding.send_key,
-          `家序 · 今天有 ${due.length} 条提醒`,
+          buildTitle(due),
           buildDigest(due),
         );
         await recordDeliveries(due, 'serverchan', String(binding.member_id));
@@ -383,7 +404,7 @@ Deno.serve(async (req) => {
 
     await sendServerChan(
       SERVERCHAN_KEY,
-      `家序 · 今天有 ${due.length} 条提醒`,
+      buildTitle(due),
       buildDigest(due),
     );
     await recordDeliveries(due, 'serverchan', 'legacy');

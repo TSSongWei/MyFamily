@@ -253,10 +253,10 @@ function buildTitle(candidates: Candidate[]): string {
   const first = candidates[0];
   const label = safeText(first?.title || '家庭提醒');
   if (candidates.length <= 1) {
-    return `家序 · ${clipTitle(label, TITLE_LIMIT - '家序 · '.length)}`;
+    return clipTitle(label, TITLE_LIMIT);
   }
   const suffix = ` 等 ${candidates.length} 条`;
-  return `家序 · ${clipTitle(label, TITLE_LIMIT - '家序 · '.length - suffix.length)}${suffix}`;
+  return `${clipTitle(label, TITLE_LIMIT - suffix.length)}${suffix}`;
 }
 
 function buildDigest(candidates: Candidate[]): string {

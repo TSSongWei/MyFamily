@@ -1,0 +1,14 @@
+{
+  "envId": "anonymous-grouse-d7exbat4c6a3c08",
+  "functionRoot": "cloudbase/functions",
+  "functions": [
+    {
+      "name": "supabase-proxy",
+      "timeout": 20,
+      "memorySize": 1024,
+      "runtime": "Nodejs24.11",
+      "handler": "index.main",
+      "installDependency": false
+    }
+  ]
+}

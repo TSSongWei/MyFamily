@@ -22,12 +22,27 @@ GitHub Pages（国内可能需要代理）：
 
 <https://tssongwei.github.io/MyFamily/>
 
-后端使用 Supabase 项目 `vvzvxmeptvbjxzenhsbf`：数据库、Storage、Edge Functions 与定时推送均已部署。打开线上地址即可注册登录并写入真实数据。
+后端使用 Supabase 项目 `vvzvxmeptvbjxzenhsbf`：数据库、Storage、Edge Functions 与定时推送均已部署。
 
-更新前端时，先确认本机已登录过 CloudBase CLI（`npx -p @cloudbase/cli tcb login`），然后执行：
+国内网络直连 `*.supabase.co` 经常失败，所以前端通过 CloudBase 云函数 `supabase-proxy` 访问 Supabase：
+
+```text
+https://anonymous-grouse-d7exbat4c6a3c08-1554544675.ap-shanghai.app.tcloudbase.com/supabase
+```
+
+代理代码在 `cloudbase/functions/supabase-proxy`，只转发 `/auth`、`/rest`、`/storage`、`/functions` 四类路径，CORS 交给 CloudBase 网关。超大文件上传可能受云函数请求体限制。
+
+更新前端：
 
 ```bash
 bash scripts/deploy-cloudbase.sh
+```
+
+更新代理函数：
+
+```bash
+MSYS_NO_PATHCONV=1 npx -p @cloudbase/cli tcb fn deploy supabase-proxy \
+  --force --httpFn --path /supabase -e anonymous-grouse-d7exbat4c6a3c08 --yes
 ```
 
 ---

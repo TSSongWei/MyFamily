@@ -9,7 +9,8 @@
 (function () {
   'use strict';
 
-  const SUPABASE_URL = 'https://vvzvxmeptvbjxzenhsbf.supabase.co';
+  // 通过 CloudBase 云函数反向代理访问 Supabase，避免国内直连 supabase.co 失败。
+  const SUPABASE_URL = 'https://anonymous-grouse-d7exbat4c6a3c08-1554544675.ap-shanghai.app.tcloudbase.com/supabase';
   // 可公开的 publishable key（等同于 anon key），不要在这里放 service_role。
   const SUPABASE_KEY = 'sb_publishable_f3-jQfnBCxBz_Unnzlh6XQ_FjuNGFeV';
   // 优先加载仓库内 vendored 的 supabase-js（2.120.0, MIT），

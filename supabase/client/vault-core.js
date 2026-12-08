@@ -229,6 +229,23 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // 签名 URL 由 Supabase 生成，指向 *.supabase.co；国内网络可能直连不了，
+  // 统一改写为当前客户端使用的代理地址。
+  function viaProxy(supabase, url) {
+    if (!url) return url;
+    try {
+      const target = new URL(url);
+      const base = new URL(supabase.supabaseUrl);
+      target.protocol = base.protocol;
+      target.host = base.host;
+      const prefix = base.pathname.replace(/\/+$/, '');
+      target.pathname = prefix + target.pathname;
+      return target.toString();
+    } catch {
+      return url;
+    }
+  }
+
   /**
    * Ask the Edge Function for a 5-minute signed URL, then decrypt locally.
    */
@@ -239,7 +256,7 @@
     if (error) throw error;
     if (!data?.signedUrl) throw new Error('SIGNED_URL_MISSING');
 
-    const response = await fetch(data.signedUrl);
+    const response = await fetch(viaProxy(supabase, data.signedUrl));
     if (!response.ok) throw new Error('DOWNLOAD_FAILED');
 
     const plaintext = await decryptFile(await response.blob(), passphrase);

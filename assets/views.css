@@ -2385,3 +2385,9 @@
 .growth-moments-body { margin-top: 14px; }
 .growth-moments-foot { display: flex; justify-content: flex-end; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .growth-moments .milestone-empty { max-width: none; padding: 32px 16px; border: 0; background: transparent; }
+
+/* 待办列与右侧等高，列表可滚动 */
+.growth-cover-grid { align-items: stretch; }
+.growth-cover-todos-col .cover-todos { display: flex; flex-direction: column; height: 100%; }
+.growth-cover-todos-col .cover-todo-list { flex: 1; min-height: 0; overflow: auto; }
+.growth-cover-todos-col .cover-todos-more { margin-top: auto; }

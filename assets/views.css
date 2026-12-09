@@ -2548,3 +2548,7 @@
 /* 历史记录内容不足时上下居中，超出时正常滚动 */
 .cover-card-history .cover-card-body { display: flex; flex-direction: column; }
 .cover-card-history .measure-timeline { margin: auto 0; }
+
+/* 历史记录：内容不可压缩，超出时可滚动 */
+.cover-card-history .measure-timeline { flex: 0 0 auto; }
+.cover-card-history .measure-timeline .measure-row { flex: none; }

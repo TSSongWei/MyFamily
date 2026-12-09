@@ -1324,7 +1324,7 @@
 
     const urgentCheckup = nextCheck && !nextCheck.record && daysUntil(nextCheck.dueOn) <= 0;
     return '<section class="growth-health">' +
-      '<details class="growth-health-details" open>' +
+      '<details class="growth-health-details">' +
       '<summary class="growth-health-summary">' +
         '<div class="growth-health-summary-main">' + head + '</div>' +
         '<span class="growth-health-toggle">' + icon('chevron-down', 14) + '</span>' +
@@ -2249,6 +2249,37 @@
       : (member.birthday ? '生日：' + memberBirthdayText(member) + '。点「记录」添加每次测量的身高体重。' : '在成员编辑里补充生日后，这里会显示年龄。');
 
     const healthSection = renderHealthSection(child, member);
+    const healthAlert = (function () {
+      const records = healthEvents.filter(function (r) { return r.memberId === child.memberId; });
+      const plan = computeHealthPlan(member, records);
+      if (!plan) return '';
+      const pending = plan.pendingShots.length + plan.pendingCheckups.length;
+      if (!pending) return '';
+      const today = todayISO();
+      const overdueCheck = plan.pendingCheckups
+        .filter(function (c) { return c.dueOn < today; })
+        .sort(function (a, b) { return b.dueOn.localeCompare(a.dueOn); })[0];
+      const overdueShot = plan.pendingShots
+        .filter(function (shot) { return !shot.optional && shot.dueOn < today; })
+        .sort(function (a, b) { return b.dueOn.localeCompare(a.dueOn); })[0];
+      let line = '';
+      if (overdueCheck) {
+        line = overdueCheck.title + ' 已过 ' + Math.abs(daysUntil(overdueCheck.dueOn)) + ' 天';
+      } else if (overdueShot) {
+        line = overdueShot.title + ' 第 ' + overdueShot.dose + ' 剂已过 ' + Math.abs(daysUntil(overdueShot.dueOn)) + ' 天';
+      } else if (plan.nextRequiredShot) {
+        line = '下一针：' + plan.nextRequiredShot.title + ' · ' + formatDate(plan.nextRequiredShot.dueOn);
+      } else if (plan.nextCheckup) {
+        line = '下次体检：' + plan.nextCheckup.title + ' · ' + formatDate(plan.nextCheckup.dueOn);
+      } else {
+        line = '还有 ' + pending + ' 项待办';
+      }
+      return '<button class="growth-health-alert" type="button" data-action="scroll-health">' +
+        '<span class="growth-health-alert-icon">' + icon('shield', 16) + '</span>' +
+        '<span class="growth-health-alert-copy"><strong>疫苗与儿保 · ' + pending + ' 项待办</strong><small>' + esc(line) + '</small></span>' +
+        '<span class="growth-health-alert-arrow">' + icon('chevron-right', 14) + '</span>' +
+      '</button>';
+    })();
     const albumStyle = child.cover ? '' : ' style="background:linear-gradient(135deg,' + member.color + ',' + member.soft + ')"';
     const albumImg = child.cover ? '<img src="' + esc(child.cover) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
     const albumButton = child.demo
@@ -2278,7 +2309,7 @@
         '</div>' +
       '</div>' +
       '<div class="child-switch" aria-label="选择孩子">' + childChips + '</div>' +
-      healthSection +
+      healthAlert +
       '<section class="growth-hero">' +
         '<div class="growth-hero-copy">' +
           '<div class="growth-kicker">' + icon('sprout', 13) + ' LITTLE MOMENTS, BIG YEARS</div>' +
@@ -2304,6 +2335,7 @@
         heroMedia +
       '</section>' +
       photoWall +
+      healthSection +
       '<div class="growth-layout">' +
         '<div class="growth-main">' +
           '<div class="timeline-head"><div><h2>成长里程碑</h2><p>按时间倒序 · 来自孩子名下的照片、视频与教育成长资料</p></div>' + timelineMore + '</div>' +
@@ -7054,6 +7086,15 @@
           state.library[key] = key === 'query' ? '' : 'all';
           state.library.limit = 24;
           render();
+          return;
+        }
+        case 'scroll-health': {
+          event.preventDefault();
+          const section = $('.growth-health');
+          if (!section) return;
+          const details = $('.growth-health-details', section);
+          if (details) details.open = true;
+          section.scrollIntoView({ behavior: 'smooth', block: 'start' });
           return;
         }
         case 'growth-child':

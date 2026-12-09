@@ -2201,3 +2201,20 @@
 }
 
 .medical-list { max-height: 320px; overflow: auto; }
+
+/* ---------- 成长页 · 重要提醒条 ---------- */
+.growth-health-alert {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  margin-top: 14px; padding: 12px 16px;
+  border: 1px solid rgba(169, 101, 71, 0.26); border-radius: 16px;
+  background: var(--accent-soft); color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.growth-health-alert:hover { border-color: var(--accent); transform: translateY(-1px); }
+.growth-health-alert-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--surface); color: var(--accent-deep); flex: none; }
+.growth-health-alert-copy { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.growth-health-alert-copy strong { color: var(--accent-deep); font-size: 11px; font-weight: 650; }
+.growth-health-alert-copy small { color: var(--ink-2); font-size: 10px; line-height: 1.5; }
+.growth-health-alert-arrow { color: var(--accent-deep); flex: none; }
+.growth-health-summary { padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
+.growth-health-details[open] .growth-health-summary { border-radius: 16px 16px 0 0; }

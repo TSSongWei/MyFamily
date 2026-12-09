@@ -2327,6 +2327,60 @@
       ? '<button class="link-more" type="button" data-action="demo-link" data-context="全部成长记录">全部 ' + child.milestones.length + ' 条 ' + icon('arrow-right', 12) + '</button>'
       : '<button class="link-more" type="button" data-view="library">资料库 ' + icon('arrow-right', 12) + '</button>';
 
+    const coverPhoto = heroSrc
+      ? '<img src="' + esc(heroSrc) + '" alt="' + esc(child.name) + '" onerror="this.remove()">'
+      : '<span class="growth-cover-initial">' + esc(member.initial) + '</span>';
+    const coverStats = [
+      { value: child.stats.records, label: '条成长动态' },
+      { value: photoStat, label: '张照片' },
+      { value: child.stats.videos, label: '段视频' },
+      { value: child.stats.height && child.stats.height !== '—' ? child.stats.height + ' cm' : '—', label: '最近身高' },
+      { value: child.stats.weight && child.stats.weight !== '—' ? child.stats.weight + ' kg' : '—', label: '最近体重' }
+    ];
+    const coverTodos = reminderItems.length
+      ? '<div class="cover-todos">' +
+          '<div class="cover-todos-head"><strong>待办提醒</strong><span>' + reminderItems.length + ' 项</span></div>' +
+          '<div class="reminder-mini-list">' +
+            reminderItems.slice(0, 5).map(function (item) {
+              return '<button class="reminder-mini-row" type="button" data-action="scroll-health">' +
+                '<span class="reminder-mini-main"><strong>' + esc(item.title) + '</strong><small>' + (item.kind === 'checkup' ? '儿保体检' : (item.optional ? '自费建议' : '疫苗')) + '</small></span>' +
+                '<span class="reminder-mini-date">' + esc(formatDate(item.dueOn)) + '</span>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+          '<button class="text-link cover-todos-more" type="button" data-action="scroll-health">查看全部 ' + icon('arrow-right', 11) + '</button>' +
+        '</div>'
+      : '<div class="cover-todos is-empty">' +
+          '<div class="cover-todos-head"><strong>待办提醒</strong><span>0 项</span></div>' +
+          '<p>暂无待办，疫苗和儿保都按程序进行。</p>' +
+        '</div>';
+    const growthCover = '<section class="growth-cover" style="--member-soft:' + member.soft + ';--member-color:' + member.color + '">' +
+      '<div class="growth-cover-top">' +
+        '<div class="growth-cover-photo">' + coverPhoto + '</div>' +
+        '<div class="growth-cover-copy">' +
+          '<div class="growth-kicker">' + icon('sprout', 13) + ' LITTLE MOMENTS, BIG YEARS</div>' +
+          '<h1>' + esc(child.name) + '的成长册<span>' + (yearNumber ? '第 ' + yearNumber + ' 年' : '正在长大') + '</span></h1>' +
+          '<p class="growth-intro">' + esc(child.intro) + '</p>' +
+          birthHTML +
+        '</div>' +
+      '</div>' +
+      '<div class="growth-cover-stats">' +
+        coverStats.map(function (item) {
+          return '<div class="cover-stat"><strong>' + esc(String(item.value)) + '</strong><span>' + esc(item.label) + '</span></div>';
+        }).join('') +
+      '</div>' +
+      coverTodos +
+      '<div class="growth-cover-actions">' +
+        '<button class="btn btn-primary" type="button" data-action="add-growth" data-owner="' + esc(child.memberId) + '">' + icon('plus', 15) + '记录这一刻</button>' +
+        (wallPhotos.length > 1
+          ? '<button class="btn btn-outline" type="button" data-action="growth-slideshow" data-owner="' + esc(child.memberId) + '">' + icon('play', 15) + '播放相册</button>'
+          : '') +
+        (child.demo
+          ? '<button class="btn btn-outline" type="button" data-action="demo-link" data-context="成长网盘相册">' + icon('image', 15) + '查看全部照片</button>'
+          : '<button class="btn btn-outline" type="button" data-view="library">' + icon('library', 15) + '查看全部资料</button>') +
+      '</div>' +
+    '</section>';
+
     return '' +
       '<div class="page-head">' +
         '<div class="page-title-block">' +
@@ -2334,37 +2388,9 @@
           '<h1 class="page-title">成长时光 <em>/</em> 把长大慢慢收藏</h1>' +
           '<p class="page-sub">以时间线串起照片、视频和第一次。原片在网盘或家庭私有空间，这里保存故事与索引。</p>' +
         '</div>' +
-        '<div class="page-actions">' +
-          headerAlbum +
-          '<button class="btn btn-primary" type="button" data-action="add-growth" data-owner="' + esc(child.memberId) + '">' + icon('plus', 16) + '添加成长记录</button>' +
-        '</div>' +
       '</div>' +
       '<div class="child-switch" aria-label="选择孩子">' + childChips + '</div>' +
-      '<section class="growth-hero">' +
-        '<div class="growth-hero-copy">' +
-          '<div class="growth-kicker">' + icon('sprout', 13) + ' LITTLE MOMENTS, BIG YEARS</div>' +
-          '<h1>' + esc(child.name) + '的成长册，<br><em>' + (yearNumber ? '第 ' + yearNumber + ' 年' : '正在长大') + '</em>，还在继续。</h1>' +
-          '<p class="growth-intro">' + esc(child.intro) + '</p>' +
-          birthHTML +
-          '<div class="growth-stats">' +
-            '<div class="growth-stat"><strong>' + child.stats.records + '</strong><span>条成长记录</span></div>' +
-            '<div class="growth-stat"><strong>' + photoStat + '</strong><span>张照片</span></div>' +
-            '<div class="growth-stat"><strong>' + child.stats.videos + '</strong><span>段视频</span></div>' +
-            '<div class="growth-stat"><strong>' + heightText + '</strong><span>最近身高</span></div>' +
-          '</div>' +
-          '<div class="growth-hero-actions">' +
-            '<button class="btn btn-primary" type="button" data-action="add-growth" data-owner="' + esc(child.memberId) + '">' + icon('plus', 15) + '记录这一刻</button>' +
-            (wallPhotos.length > 1
-              ? '<button class="btn btn-outline" type="button" data-action="growth-slideshow" data-owner="' + esc(child.memberId) + '">' + icon('play', 15) + '播放相册</button>'
-              : '') +
-            (child.demo
-              ? '<button class="btn btn-outline" type="button" data-action="demo-link" data-context="成长网盘相册">' + icon('image', 15) + '查看全部照片</button>'
-              : '<button class="btn btn-outline" type="button" data-view="library">' + icon('library', 15) + '查看全部资料</button>') +
-          '</div>' +
-          reminderCard +
-        '</div>' +
-        heroMedia +
-      '</section>' +
+      growthCover +
       photoWall +
       healthSection +
       '<div class="growth-layout">' +

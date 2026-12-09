@@ -75,6 +75,7 @@
     healthBusy: false,
     reminderEdit: null,
     reminderBusy: false,
+    reminders: { onlyFollowed: false },
     accountBusy: false,
     roleEdit: null,
     roleBusy: false,
@@ -4476,7 +4477,13 @@
       '</article>';
     }).join('');
 
-    const relativeCards = relatives.map(function (relative, index) {
+    const followedOnly = !!(state.reminders && state.reminders.onlyFollowed && myMemberId);
+    const relativeSource = followedOnly
+      ? relatives.filter(function (r) {
+          return (r.pushMemberIds || []).indexOf(myMemberId) !== -1;
+        })
+      : relatives;
+    const relativeCards = relativeSource.map(function (relative, index) {
       const palette = MEMBER_COLORS[index % MEMBER_COLORS.length];
       const initial = String(relative.name || '亲').slice(0, 1);
       const next = window.FVLunar ? window.FVLunar.nextBirthday(relative) : null;
@@ -4563,11 +4570,16 @@
       '</section>' +
       '<section class="section">' +
         '<div class="section-head"><div class="section-title-wrap"><div class="section-eyebrow">RELATIVES</div><h2 class="section-title">亲人 <span class="section-count">仅生日提醒 · 不占家庭名额</span></h2></div>' +
-          (cloudReady ? '<button class="btn btn-primary btn-sm" type="button" data-action="add-relative">' + icon('plus', 14) + '添加亲人</button>' : '') +
+          '<div class="rm-actions">' +
+            (cloudReady && myMemberId
+              ? '<button class="btn btn-outline btn-sm follow-filter' + (followedOnly ? ' is-active' : '') + '" type="button" data-action="toggle-followed-relatives">' + icon('users', 12) + '只看我关注的</button>'
+              : '') +
+            (cloudReady ? '<button class="btn btn-primary btn-sm" type="button" data-action="add-relative">' + icon('plus', 14) + '添加亲人</button>' : '') +
+          '</div>' +
         '</div>' +
         (relativeCards
           ? '<div class="reminder-manage-list">' + relativeCards + '</div>'
-          : '<div class="health-empty">还没有添加亲人。亲人只用于生日提醒，不算家庭成员。</div>') +
+          : '<div class="health-empty">' + (followedOnly ? '你还没有关注任何亲人。取消筛选后可以设置关注。' : '还没有添加亲人。亲人只用于生日提醒，不算家庭成员。') + '</div>') +
       '</section>' +
       '<section class="section">' +
         '<div class="section-head"><div class="section-title-wrap"><div class="section-eyebrow">MORE</div><h2 class="section-title">其它提醒</h2></div></div>' +
@@ -7026,6 +7038,11 @@
         case 'edit-birthday-rule':
           event.preventDefault();
           openBirthdayRuleEditor(actionEl.dataset.memberId);
+          return;
+        case 'toggle-followed-relatives':
+          event.preventDefault();
+          state.reminders.onlyFollowed = !state.reminders.onlyFollowed;
+          render();
           return;
         case 'add-relative':
           event.preventDefault();

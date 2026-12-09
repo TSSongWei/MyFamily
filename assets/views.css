@@ -1992,6 +1992,7 @@
 .role-option.is-disabled { opacity: .55; cursor: not-allowed; }
 .toggle:disabled { opacity: .45; cursor: not-allowed; }
 .rm-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.follow-filter.is-active { border-color: var(--green); background: var(--green-pale); color: var(--green); }
 
 /* ---------- 切换 / 创建家庭 ---------- */
 .family-switch-list { display: grid; gap: 8px; }

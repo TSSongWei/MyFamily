@@ -4516,10 +4516,12 @@
           '<div class="page-eyebrow">REMINDERS · KEPT IN STEP</div>' +
           '<h1 class="page-title">提醒管理 <em>/</em> 生日、收件人和推送</h1>' +
           '<p class="page-sub">小家庭的生日全员提醒；亲人的生日只提醒关注她的家人。默认提前 7 天、1 天和当天 09:00。</p>' +
+          (canManage ? '' : '<p class="field-hint">当前账号是普通成员：可以查看提醒、在亲人卡片上设置关注；新增和编辑需要家庭管理员。</p>') +
         '</div>' +
         '<div class="page-actions">' +
+          (canManage ? '<button class="btn btn-primary" type="button" data-action="add-relative">' + icon('plus', 14) + '添加亲人</button>' : '') +
           (canManage ? '<button class="btn btn-outline" type="button" data-action="push-settings">' + icon('key', 14) + '微信推送</button>' : '') +
-          '<button class="btn btn-primary" type="button" data-action="reminder-center">' + icon('bell', 14) + '提醒中心</button>' +
+          '<button class="btn ' + (canManage ? 'btn-outline' : 'btn-primary') + '" type="button" data-action="reminder-center">' + icon('bell', 14) + '提醒中心</button>' +
         '</div>' +
       '</div>' +
       '<section class="section reminder-page">' +

@@ -2337,3 +2337,14 @@
 @media (max-width: 900px) {
   .growth-cover-grid { grid-template-columns: 1fr; }
 }
+
+/* 封面：数字条收小，右侧数据并排 */
+.growth-cover-stats { gap: 8px; margin-top: 14px; }
+.cover-stat { padding: 10px 12px; }
+.cover-stat strong { font-size: clamp(18px, 1.8vw, 24px); }
+.cover-stat span { font-size: 8.5px; }
+.growth-cover-grid { align-items: start; }
+.growth-cover-data-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1100px) {
+  .growth-cover-data-col { grid-template-columns: 1fr; }
+}

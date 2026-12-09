@@ -2310,13 +2310,13 @@
         '</div>' +
       '</div>' +
       '<div class="child-switch" aria-label="选择孩子">' + childChips + '</div>' +
-      healthAlert +
       '<section class="growth-hero">' +
         '<div class="growth-hero-copy">' +
           '<div class="growth-kicker">' + icon('sprout', 13) + ' LITTLE MOMENTS, BIG YEARS</div>' +
           '<h1>' + esc(child.name) + '的成长册，<br><em>' + (yearNumber ? '第 ' + yearNumber + ' 年' : '正在长大') + '</em>，还在继续。</h1>' +
           '<p class="growth-intro">' + esc(child.intro) + '</p>' +
           birthHTML +
+          healthAlert +
           '<div class="growth-stats">' +
             '<div class="growth-stat"><strong>' + child.stats.records + '</strong><span>条成长记录</span></div>' +
             '<div class="growth-stat"><strong>' + photoStat + '</strong><span>张照片</span></div>' +

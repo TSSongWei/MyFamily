@@ -2205,7 +2205,7 @@
 /* ---------- 成长页 · 重要提醒条 ---------- */
 .growth-health-alert {
   display: flex; align-items: center; gap: 12px; width: 100%;
-  margin-top: 14px; padding: 12px 16px;
+  margin-top: 16px; padding: 11px 14px;
   border: 1px solid rgba(169, 101, 71, 0.26); border-radius: 16px;
   background: var(--accent-soft); color: inherit; font: inherit; text-align: left; cursor: pointer;
   transition: border-color 0.15s, transform 0.15s;

@@ -234,6 +234,23 @@ create index if not exists growth_records_member_idx
 create index if not exists growth_records_family_idx
   on public.growth_records (family_id, recorded_on desc);
 
+-- ---------- Growth moments（成长片刻） ----------
+create table if not exists public.growth_moments (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  member_id uuid not null references public.family_members (id) on delete cascade,
+  occurred_on date not null,
+  title text not null check (char_length(title) between 1 and 160),
+  description text not null default '',
+  asset_ids uuid[] not null default '{}',
+  created_by uuid not null default auth.uid() references auth.users (id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists growth_moments_member_idx
+  on public.growth_moments (family_id, member_id, occurred_on desc);
+
 -- ---------- Child health（疫苗接种 & 儿保体检） ----------
 
 create table if not exists public.child_health_events (
@@ -568,6 +585,11 @@ for each row execute function public.touch_updated_at();
 drop trigger if exists growth_records_touch_updated_at on public.growth_records;
 create trigger growth_records_touch_updated_at
 before update on public.growth_records
+for each row execute function public.touch_updated_at();
+
+drop trigger if exists growth_moments_touch_updated_at on public.growth_moments;
+create trigger growth_moments_touch_updated_at
+before update on public.growth_moments
 for each row execute function public.touch_updated_at();
 
 drop trigger if exists child_health_events_touch_updated_at on public.child_health_events;
@@ -1283,6 +1305,7 @@ alter table public.member_birthday_recipients enable row level security;
 alter table public.relatives enable row level security;
 alter table public.family_settings enable row level security;
 alter table public.growth_records enable row level security;
+alter table public.growth_moments enable row level security;
 alter table public.child_health_events enable row level security;
 alter table public.child_health_dismissals enable row level security;
 alter table public.notes enable row level security;
@@ -1404,6 +1427,39 @@ create policy "family settings manage admins"
   on public.family_settings for all to authenticated
   using (public.is_family_admin(family_id))
   with check (public.is_family_admin(family_id));
+
+drop policy if exists "growth moments read family" on public.growth_moments;
+create policy "growth moments read family"
+  on public.growth_moments for select to authenticated
+  using (public.is_family_member(family_id));
+
+drop policy if exists "growth moments insert contributors" on public.growth_moments;
+create policy "growth moments insert contributors"
+  on public.growth_moments for insert to authenticated
+  with check (
+    public.is_family_contributor(family_id)
+    and created_by = auth.uid()
+  );
+
+drop policy if exists "growth moments update owner or admin" on public.growth_moments;
+create policy "growth moments update owner or admin"
+  on public.growth_moments for update to authenticated
+  using (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  )
+  with check (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  );
+
+drop policy if exists "growth moments delete owner or admin" on public.growth_moments;
+create policy "growth moments delete owner or admin"
+  on public.growth_moments for delete to authenticated
+  using (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  );
 
 drop policy if exists "growth records read family" on public.growth_records;
 create policy "growth records read family"

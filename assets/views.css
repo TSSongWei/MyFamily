@@ -2102,3 +2102,15 @@
 .ocr-check .textarea { min-height: 80px; }
 
 .file-pack-hint { display: flex; align-items: center; gap: 5px; margin-top: 6px; color: var(--faint); font-size: 8.5px; }
+
+/* ---------- 成长片刻 · 海报卡片 ---------- */
+.milestone-card.is-poster .milestone-images { height: 240px; }
+.milestone-card.is-poster .milestone-body { padding: 18px 20px 16px; }
+.milestone-card.is-poster .milestone-title { font-size: 21px; line-height: 1.35; }
+.milestone-card.is-poster .milestone-text {
+  display: -webkit-box; overflow: hidden; white-space: pre-line;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 4;
+  font-size: 11px; line-height: 1.8;
+}
+.milestone-fixed { color: var(--faint); font-size: 9px; }
+.timeline-more, .photo-more { display: flex; justify-content: center; margin-top: 14px; }

@@ -528,7 +528,8 @@
       client.from('member_birthday_recipients').select('member_id,recipient_member_id').eq('family_id', familyId),
       client.from('relatives').select('*').eq('family_id', familyId).order('birthday'),
       client.from('family_settings').select('*').eq('family_id', familyId).maybeSingle(),
-      client.from('child_health_dismissals').select('*').eq('family_id', familyId)
+      client.from('child_health_dismissals').select('*').eq('family_id', familyId),
+      client.from('growth_moments').select('*').eq('family_id', familyId).order('occurred_on', { ascending: false })
     ]);
     const memberRows = results[0].data || [];
     const categoryRows = results[1].data || [];
@@ -594,6 +595,13 @@
       throw results[11].error;
     }
 
+    let momentRows = [];
+    if (!results[12].error) {
+      momentRows = results[12].data || [];
+    } else if (!/does not exist|schema cache|Could not find the table/i.test(results[12].error.message || '')) {
+      throw results[12].error;
+    }
+
     const members = buildMembers(memberRows, accessRows, assetRows, reminderRows);
     const categories = categoryRows.map(function (row) {
       return {
@@ -629,6 +637,7 @@
       }),
       relatives: relativeRows.map(mapRelative),
       healthDismissals: dismissalRows.map(mapHealthDismissal),
+      growthMoments: momentRows.map(mapGrowthMoment),
       familySettings: {
         memberAdd: !settingsRow || settingsRow.member_add !== false,
         privateLinks: !settingsRow || settingsRow.private_links !== false,
@@ -804,6 +813,19 @@
       'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
+  function mapGrowthMoment(row) {
+    return {
+      id: row.id,
+      memberId: row.member_id,
+      occurredOn: String(row.occurred_on || '').slice(0, 10),
+      title: row.title || '',
+      description: row.description || '',
+      assetIds: Array.isArray(row.asset_ids) ? row.asset_ids.map(String) : [],
+      createdBy: row.created_by,
+      createdAt: row.created_at
+    };
+  }
+
   function mapGrowthRecord(row) {
     return {
       id: row.id,
@@ -930,6 +952,77 @@
     if (result.error) throw result.error;
     await reloadContext();
     return result.data;
+  }
+
+  // 成长片刻：可带 0–N 个照片/视频，上传到私有 files bucket 并归入教育成长分类。
+  async function saveGrowthMoment(input) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const memberId = input && input.memberId;
+    const title = String((input && input.title) || '').trim().slice(0, 160);
+    const categoryId = input && input.categoryId;
+    if (!memberId) throw new Error('MEMBERSHIP_REQUIRED');
+    if (!title) throw new Error('TITLE_REQUIRED');
+    if (!categoryId) throw new Error('CATEGORY_REQUIRED');
+    const occurredOn = (input && input.occurredOn) || new Date().toISOString().slice(0, 10);
+    const description = String((input && input.description) || '').slice(0, 2000);
+    const files = Array.isArray(input && input.files) ? input.files : [];
+
+    const uploadedPaths = [];
+    const createdAssetIds = [];
+    try {
+      for (const file of files) {
+        if (!file) continue;
+        if (file.size > 100 * 1024 * 1024) throw new Error('FILE_TOO_LARGE');
+        const storagePath = `${ctx.familyId}/${ctx.user.id}/${crypto.randomUUID()}-${storageSafeName(file.name)}`;
+        const uploaded = await client.storage.from('files').upload(storagePath, file, {
+          contentType: file.type || 'application/octet-stream',
+          cacheControl: '3600',
+          upsert: false
+        });
+        if (uploaded.error) throw uploaded.error;
+        uploadedPaths.push(storagePath);
+
+        const inserted = await client.from('assets').insert({
+          family_id: ctx.familyId,
+          owner_member_id: memberId,
+          category_id: categoryId,
+          title: title,
+          description: description,
+          asset_type: inferKind(file),
+          space: 'life',
+          format: inferExt(file),
+          size_bytes: file.size,
+          source: 'file',
+          storage_path: storagePath,
+          event_date: occurredOn,
+          expires_on: null,
+          tags: ['成长记录']
+        }).select('id').single();
+        if (inserted.error) throw inserted.error;
+        createdAssetIds.push(inserted.data.id);
+      }
+
+      const moment = await client.from('growth_moments').insert({
+        family_id: ctx.familyId,
+        member_id: memberId,
+        occurred_on: occurredOn,
+        title: title,
+        description: description,
+        asset_ids: createdAssetIds
+      }).select().single();
+      if (moment.error) throw moment.error;
+
+      await reloadContext();
+      return moment.data;
+    } catch (err) {
+      if (createdAssetIds.length) {
+        try { await client.from('assets').delete().in('id', createdAssetIds); } catch (cleanupErr) { /* noop */ }
+      }
+      if (uploadedPaths.length) {
+        try { await client.storage.from('files').remove(uploadedPaths); } catch (cleanupErr) { /* noop */ }
+      }
+      throw err;
+    }
   }
 
   async function deleteGrowthRecord(id) {
@@ -1109,6 +1202,7 @@
       birthdayRecipients: context.birthdayRecipients,
       relatives: context.relatives,
       healthDismissals: context.healthDismissals,
+      growthMoments: context.growthMoments,
       familySettings: context.familySettings,
       currentUser: context.currentUser,
       family: context.familyMeta,
@@ -1797,6 +1891,7 @@
     deleteNote: deleteNote,
     saveGrowthRecord: saveGrowthRecord,
     deleteGrowthRecord: deleteGrowthRecord,
+    saveGrowthMoment: saveGrowthMoment,
     saveHealthEvent: saveHealthEvent,
     dismissHealthItem: dismissHealthItem,
     restoreHealthItem: restoreHealthItem,

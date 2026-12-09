@@ -4,17 +4,27 @@
    - 首次登录自动创建家庭（或加入已有家庭）
    - 成员 / 分类 / 资料从数据库读取，映射成 UI 使用的数据结构
    - 新增百度网盘链接、加密包上传真实写入
-   - 记事本 / 成长 / 设备仍使用本地演示数据
+   - 未登录时只显示登录卡片，不展示任何示例数据
    ========================================================= */
 (function () {
   'use strict';
 
   // 通过 CloudBase 云函数反向代理访问 Supabase，避免国内直连 supabase.co 失败。
-  const SUPABASE_URL = 'https://anonymous-grouse-d7exbat4c6a3c08-1554544675.ap-shanghai.app.tcloudbase.com/supabase';
+  // 本地用 node scripts/dev-server.js 起服务时，改走同源的 /supabase-proxy 代理。
+  const LOCAL_HOST =
+    location.hostname === 'localhost' ||
+    location.hostname === '127.0.0.1' ||
+    /^192\.168\./.test(location.hostname) ||
+    /^10\./.test(location.hostname) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(location.hostname);
+  const LOCAL_DEV = /^https?:$/.test(location.protocol) && LOCAL_HOST;
+  const SUPABASE_URL = LOCAL_DEV
+    ? location.origin + '/supabase-proxy'
+    : 'https://anonymous-grouse-d7exbat4c6a3c08-1554544675.ap-shanghai.app.tcloudbase.com/supabase';
   // 可公开的 publishable key（等同于 anon key），不要在这里放 service_role。
   const SUPABASE_KEY = 'sb_publishable_f3-jQfnBCxBz_Unnzlh6XQ_FjuNGFeV';
   // 优先加载仓库内 vendored 的 supabase-js（2.120.0, MIT），
-  // 避免国内访问 jsdelivr / unpkg 不稳定导致退回演示模式。
+  // 避免国内访问 jsdelivr / unpkg 不稳定导致无法登录。
   const SDK_SOURCES = [
     'assets/vendor/supabase-js.js',
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
@@ -23,6 +33,15 @@
 
   const INVITE_KEY = 'fv_pending_invite';
   const FAMILY_KEY = 'fv_active_family';
+  // 手机号登录：后台用「手机号@family.local」作为账号，避免短信服务商依赖。
+  const PHONE_ALIAS_DOMAIN = 'family.local';
+
+  function normalizeIdentifier(value) {
+    const raw = String(value || '').trim();
+    const digits = raw.replace(/[\s-]/g, '');
+    if (/^\+?\d{6,15}$/.test(digits)) return digits + '@' + PHONE_ALIAS_DOMAIN;
+    return raw;
+  }
 
   function readStore(key) {
     try { return localStorage.getItem(key) || ''; } catch (err) { return ''; }
@@ -221,12 +240,6 @@
       .fv-auth-msg { min-height: 18px; margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--red, #b45b4d); }
       .fv-auth-msg.is-ok { color: var(--green-2, #356452); }
       .fv-auth-foot { margin-top: 4px; display: grid; gap: 10px; text-align: center; }
-      .fv-auth-skip {
-        border: 0; background: none; padding: 2px; cursor: pointer;
-        font: inherit; font-size: 12px; color: var(--muted, #7b857c);
-        text-decoration: underline; text-underline-offset: 3px;
-      }
-      .fv-auth-skip:hover { color: var(--ink, #1f2922); }
       .fv-auth-note { font-size: 10.5px; line-height: 1.7; color: var(--faint, #a2a99f); }
       body.fv-locked { overflow: hidden; }
       @media (max-width: 720px) {
@@ -245,24 +258,15 @@
           <span class="fv-auth-mark" aria-hidden="true">家</span>
           <div><strong id="fvAuthTitle">家序</strong><small>FAMILY ARCHIVE</small></div>
         </div>
-        <p class="fv-auth-lede">登录后，你新增的资料会保存到自己的家庭空间。默认先展示演示数据，登录即切换为真实数据。</p>
-        <div class="fv-auth-tabs" role="tablist" aria-label="登录或注册">
-          <button type="button" data-fv-tab="login" class="is-active" role="tab" aria-selected="true">登录</button>
-          <button type="button" data-fv-tab="register" role="tab" aria-selected="false">注册</button>
-        </div>
+        <p class="fv-auth-lede">仅限家庭成员登录。新成员账号由管理员在 Supabase 后台创建后，再通过邀请链接加入。</p>
         <form class="fv-auth-form" novalidate>
-          <label>邮箱<input name="email" type="email" autocomplete="email" required placeholder="you@example.com" /></label>
+          <label>手机号或邮箱<input name="email" type="text" inputmode="email" autocomplete="username" required placeholder="例如：13800138000" /></label>
           <label>密码<span class="fv-password-wrap"><input name="password" type="password" autocomplete="current-password" required minlength="6" placeholder="至少 6 位" /><button type="button" class="fv-password-toggle" data-fv-password-toggle aria-label="显示密码">显示</button></span></label>
-          <div class="fv-auth-register" hidden>
-            <label>显示名称<input name="displayName" type="text" maxlength="40" autocomplete="nickname" placeholder="例如：林序" /></label>
-            <label>家庭名称<input name="familyName" type="text" maxlength="60" placeholder="例如：小满一家" /></label>
-          </div>
           <button class="fv-auth-submit" type="submit">登录</button>
           <p class="fv-auth-msg" role="status"></p>
         </form>
         <div class="fv-auth-foot">
-          <button class="fv-auth-skip" type="button">先看看演示 →</button>
-          <p class="fv-auth-note">资料保存在你自己的 Supabase 项目中。加密包在浏览器本地加密，口令不会被上传。</p>
+          <p class="fv-auth-note">资料保存在你们家庭的 Supabase 项目中。加密包在浏览器本地加密，口令不会被上传。</p>
         </div>
       </section>
     `;
@@ -284,9 +288,6 @@
       if (tab) {
         setGateMode(tab.dataset.fvTab);
         return;
-      }
-      if (event.target.closest('.fv-auth-skip')) {
-        skipDemo();
       }
     });
     gateEl.querySelector('form').addEventListener('submit', handleAuthSubmit);
@@ -355,22 +356,17 @@
     document.body.classList.remove('fv-locked');
   }
 
-  // 只关闭当前这一屏；刷新页面会重新出现登录卡片。
-  function skipDemo() {
-    hideGate();
-  }
-
   async function handleAuthSubmit(event) {
     event.preventDefault();
     if (!client) return;
     const form = event.currentTarget;
     const data = new FormData(form);
-    const email = String(data.get('email') || '').trim();
+    const email = normalizeIdentifier(data.get('email'));
     const password = String(data.get('password') || '');
     const displayName = String(data.get('displayName') || '').trim();
     const familyName = String(data.get('familyName') || '').trim();
     if (!email || !password) {
-      setGateMessage('请填写邮箱和密码。', 'err');
+      setGateMessage('请填写手机号（或邮箱）和密码。', 'err');
       return;
     }
     setGateBusy(true);
@@ -409,13 +405,14 @@
 
   /* ---------- 数据读取与映射 ---------- */
 
-  async function getAccess() {
+  async function getAccess(userId) {
     const pinned = readStore(FAMILY_KEY);
     if (pinned) {
       const pinnedResult = await client
         .from('family_access')
         .select('family_id, role, families(id, name)')
         .eq('family_id', pinned)
+        .eq('user_id', userId)
         .limit(1);
       if (!pinnedResult.error && pinnedResult.data && pinnedResult.data[0]) {
         return pinnedResult.data[0];
@@ -424,6 +421,7 @@
     const result = await client
       .from('family_access')
       .select('family_id, role, families(id, name)')
+      .eq('user_id', userId)
       .limit(1);
     if (result.error) throw result.error;
     return (result.data && result.data[0]) || null;
@@ -461,6 +459,18 @@
     return null;
   }
 
+  async function getAccessToken() {
+    if (!client) return '';
+    const result = await client.auth.getSession();
+    return (result.data && result.data.session && result.data.session.access_token) || '';
+  }
+
+  function getOcrEndpoint() {
+    return LOCAL_DEV
+      ? window.location.origin + '/ocr'
+      : 'https://anonymous-grouse-d7exbat4c6a3c08-1554544675.ap-shanghai.app.tcloudbase.com/ocr';
+  }
+
   async function createFamilyInvite(memberId, role) {
     if (!client || !ctx) throw new Error('AUTH_REQUIRED');
     if (!canManageMembers()) throw new Error('只有家庭管理员可以生成邀请');
@@ -484,7 +494,7 @@
 
     await acceptPendingInvite();
 
-    let access = await getAccess();
+    let access = await getAccess(user.id);
     if (!access) {
       const displayName = (profile && profile.display_name) || user.email.split('@')[0] || '我';
       const meta = user.user_metadata || {};
@@ -494,7 +504,7 @@
         p_display_name: displayName
       });
       if (created.error) throw created.error;
-      access = await getAccess();
+      access = await getAccess(user.id);
     }
     if (!access) throw new Error('FAMILY_NOT_FOUND');
 
@@ -505,7 +515,12 @@
       client.from('family_access').select('user_id, role').eq('family_id', familyId),
       client.from('assets').select('*').eq('family_id', familyId).order('updated_at', { ascending: false }).limit(500),
       client.from('member_reminders').select('member_id, offset_days, remind_time, enabled').eq('family_id', familyId),
-      client.from('notes').select('*').eq('family_id', familyId).order('updated_at', { ascending: false })
+      client.from('notes').select('*').eq('family_id', familyId).order('updated_at', { ascending: false }),
+      client.from('growth_records').select('*').eq('family_id', familyId).order('recorded_on', { ascending: true }),
+      client.from('child_health_events').select('*').eq('family_id', familyId).order('given_on', { ascending: true }),
+      client.from('member_birthday_recipients').select('member_id,recipient_member_id').eq('family_id', familyId),
+      client.from('relatives').select('*').eq('family_id', familyId).order('birthday'),
+      client.from('family_settings').select('*').eq('family_id', familyId).maybeSingle()
     ]);
     const memberRows = results[0].data || [];
     const categoryRows = results[1].data || [];
@@ -527,6 +542,41 @@
       noteRows = results[5].data || [];
     } else if (!/does not exist|schema cache|Could not find the table/i.test(results[5].error.message || '')) {
       throw results[5].error;
+    }
+
+    let growthRows = [];
+    if (!results[6].error) {
+      growthRows = results[6].data || [];
+    } else if (!/does not exist|schema cache|Could not find the table/i.test(results[6].error.message || '')) {
+      throw results[6].error;
+    }
+
+    let healthRows = [];
+    if (!results[7].error) {
+      healthRows = results[7].data || [];
+    } else if (!/does not exist|schema cache|Could not find the table/i.test(results[7].error.message || '')) {
+      throw results[7].error;
+    }
+
+    let recipientRows = [];
+    if (!results[8].error) {
+      recipientRows = results[8].data || [];
+    } else if (!/does not exist|schema cache|Could not find the table/i.test(results[8].error.message || '')) {
+      throw results[8].error;
+    }
+
+    let relativeRows = [];
+    if (!results[9].error) {
+      relativeRows = results[9].data || [];
+    } else if (!/does not exist|schema cache|Could not find the table/i.test(results[9].error.message || '')) {
+      throw results[9].error;
+    }
+
+    let settingsRow = null;
+    if (!results[10].error) {
+      settingsRow = results[10].data || null;
+    } else if (!/does not exist|schema cache|Could not find the table/i.test(results[10].error.message || '')) {
+      throw results[10].error;
     }
 
     const members = buildMembers(memberRows, accessRows, assetRows, reminderRows);
@@ -557,6 +607,18 @@
       categories: categories,
       assets: assets,
       notes: noteRows.map(mapNote),
+      growthRecords: growthRows.map(mapGrowthRecord),
+      healthEvents: healthRows.map(mapHealthEvent),
+      birthdayRecipients: recipientRows.map(function (row) {
+        return { memberId: row.member_id, recipientMemberId: row.recipient_member_id };
+      }),
+      relatives: relativeRows.map(mapRelative),
+      familySettings: {
+        memberAdd: !settingsRow || settingsRow.member_add !== false,
+        privateLinks: !settingsRow || settingsRow.private_links !== false,
+        expiryReminder: !settingsRow || settingsRow.expiry_reminder !== false,
+        deviceVerify: !!settingsRow && settingsRow.device_verify === true
+      },
       storage: storage,
       currentUser: {
         name: displayName,
@@ -570,7 +632,10 @@
         memberId: me ? me.id : null,
         familyId: familyId
       },
-      familyMeta: { name: family, members: members.length }
+      familyMeta: {
+        name: family,
+        members: members.filter(function (m) { return m.inHousehold !== false; }).length
+      }
     };
   }
 
@@ -615,6 +680,7 @@
         storage: Math.round(((bytesByOwner[row.id] || 0) / 1048576) * 10) / 10,
         joined: String(row.created_at || '').slice(0, 10).replace(/-/g, '.'),
         isChild: !!row.is_child,
+        inHousehold: row.in_household !== false,
         sortOrder: Number(row.sort_order || 0),
         linkedUserId: row.linked_user_id
       };
@@ -631,6 +697,15 @@
     const isFile = row.source === 'file';
     const nameFromPath = String(row.storage_path || '').split('/').pop();
     const cleanName = isFile ? nameFromPath.replace(/^[0-9a-f-]{36}-/, '') : nameFromPath;
+    // Storage 的 object key 只允许 ASCII，上传时会把中文文件名换成安全名。
+    // 展示和下载用的文件名优先取资料名称，扩展名沿用存储路径里的。
+    const fileExt = (cleanName.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1];
+    const fileBase = String(row.title || '').trim().replace(/[\\/:*?"<>|]/g, '_');
+    const fileDisplayName = fileBase
+      ? (fileExt && !fileBase.toLowerCase().endsWith('.' + fileExt.toLowerCase())
+        ? fileBase + '.' + fileExt.toLowerCase()
+        : fileBase)
+      : (cleanName || 'file');
     const size = Number(row.size_bytes || 0);
     return {
       id: row.id,
@@ -660,7 +735,7 @@
         files: 1
       } : null,
       file: isFile ? {
-        name: cleanName || 'file',
+        name: fileDisplayName,
         size: humanBytes(size)
       } : null,
       size: size ? humanBytes(size) : (isVault ? '加密包' : isFile ? '文件' : '网盘'),
@@ -711,6 +786,49 @@
       'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
+  function mapGrowthRecord(row) {
+    return {
+      id: row.id,
+      memberId: row.member_id,
+      recordedOn: String(row.recorded_on || '').slice(0, 10),
+      height: row.height_cm == null ? null : Number(row.height_cm),
+      weight: row.weight_kg == null ? null : Number(row.weight_kg),
+      note: row.note || '',
+      createdBy: row.created_by,
+      createdAt: row.created_at
+    };
+  }
+
+  function mapRelative(row) {
+    return {
+      id: row.id,
+      name: row.name || '',
+      relation: row.relation || '亲人',
+      birthday: String(row.birthday || '').slice(0, 10),
+      birthdayCalendar: row.birthday_calendar === 'lunar' ? 'lunar' : 'gregorian',
+      birthdayIsLeap: !!row.birthday_is_leap,
+      pushMemberIds: Array.isArray(row.push_member_ids) ? row.push_member_ids.map(String) : [],
+      reminderOffsets: Array.isArray(row.reminder_offsets) && row.reminder_offsets.length
+        ? row.reminder_offsets.map(Number)
+        : [-7, -1, 0],
+      remindTime: String(row.remind_time || '09:00').slice(0, 5)
+    };
+  }
+
+  function mapHealthEvent(row) {
+    return {
+      id: row.id,
+      memberId: row.member_id,
+      kind: row.kind === 'checkup' ? 'checkup' : 'vaccine',
+      title: row.title || '',
+      dose: row.dose == null ? null : Number(row.dose),
+      givenOn: String(row.given_on || '').slice(0, 10),
+      note: row.note || '',
+      createdBy: row.created_by,
+      createdAt: row.created_at
+    };
+  }
+
   function mapNote(row) {
     const html = String(row.content_html || '');
     const text = htmlToText(html);
@@ -755,12 +873,184 @@
     };
   }
 
+  async function saveGrowthRecord(input) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const memberId = input && input.memberId;
+    if (!memberId) throw new Error('请选择孩子成员');
+    const height = input.height === '' || input.height == null ? null : Number(input.height);
+    const weight = input.weight === '' || input.weight == null ? null : Number(input.weight);
+    const note = String(input.note || '').trim();
+    if (height == null && weight == null && !note) {
+      throw new Error('请至少填写身高、体重或备注');
+    }
+    const row = {
+      family_id: ctx.familyId,
+      member_id: memberId,
+      recorded_on: input.recordedOn || new Date().toISOString().slice(0, 10),
+      height_cm: height,
+      weight_kg: weight,
+      note: note || null
+    };
+    let result;
+    if (input.id) {
+      result = await client.from('growth_records').update(row).eq('id', input.id).select().single();
+    } else {
+      result = await client.from('growth_records').insert(row).select().single();
+    }
+    if (result.error) throw result.error;
+    await reloadContext();
+    return result.data;
+  }
+
+  async function deleteGrowthRecord(id) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const result = await client.from('growth_records').delete().eq('id', id);
+    if (result.error) throw result.error;
+    await reloadContext();
+  }
+
+  async function saveHealthEvent(input) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const memberId = input && input.memberId;
+    if (!memberId) throw new Error('请选择孩子成员');
+    const title = String(input.title || '').trim().slice(0, 120);
+    if (!title) throw new Error('请填写项目名称');
+    const row = {
+      family_id: ctx.familyId,
+      member_id: memberId,
+      kind: input.kind === 'checkup' ? 'checkup' : 'vaccine',
+      title: title,
+      dose: input.dose == null ? null : Number(input.dose),
+      given_on: input.givenOn || new Date().toISOString().slice(0, 10),
+      note: String(input.note || '').trim().slice(0, 500)
+    };
+    let result;
+    if (input.id) {
+      result = await client.from('child_health_events').update(row).eq('id', input.id).select().single();
+    } else {
+      result = await client.from('child_health_events').insert(row).select().single();
+    }
+    if (result.error) throw result.error;
+    await reloadContext();
+    return result.data;
+  }
+
+  async function deleteHealthEvent(id) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const result = await client.from('child_health_events').delete().eq('id', id);
+    if (result.error) throw result.error;
+    await reloadContext();
+  }
+
+  // 亲人只用于生日提醒：新增一位亲人。
+  async function saveRelative(input) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const name = String((input && input.name) || '').trim().slice(0, 40);
+    if (!name) throw new Error('RELATIVE_NAME_REQUIRED');
+    const birthday = String((input && input.birthday) || '').slice(0, 10);
+    if (!birthday) throw new Error('BIRTHDAY_REQUIRED');
+    const offsets = Array.isArray(input && input.reminderOffsets)
+      ? input.reminderOffsets.map(Number).filter(function (n) { return Number.isInteger(n) && n <= 0 && n >= -365; })
+      : [-7, -1, 0];
+    const row = {
+      family_id: ctx.familyId,
+      name: name,
+      relation: String((input && input.relation) || '亲人').trim().slice(0, 30) || '亲人',
+      birthday: birthday,
+      birthday_calendar: input && input.calendar === 'lunar' ? 'lunar' : 'gregorian',
+      birthday_is_leap: !!(input && input.isLeap),
+      push_member_ids: Array.isArray(input && input.recipients) ? input.recipients : [],
+      reminder_offsets: offsets.length ? offsets : [-7, -1, 0],
+      remind_time: String((input && input.remindTime) || '09:00').slice(0, 5)
+    };
+    const result = input && input.id
+      ? await client.from('relatives').update(row).eq('id', input.id).select().single()
+      : await client.from('relatives').insert(row).select().single();
+    if (result.error) throw result.error;
+    await reloadContext();
+    return result.data;
+  }
+
+  async function deleteRelative(id) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    if (!id) throw new Error('RELATIVE_REQUIRED');
+    const result = await client.from('relatives').delete().eq('id', id);
+    if (result.error) throw result.error;
+    await reloadContext();
+  }
+
+  // 亲人只用于生日提醒：更新关注人（家庭任何成员都可以给自己/其他家人勾选）。
+  async function saveRelativeSettings(input) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const relativeId = input && input.relativeId;
+    if (!relativeId) throw new Error('RELATIVE_REQUIRED');
+    const recipients = Array.isArray(input.recipients) ? input.recipients : [];
+    const result = await client.rpc('set_relative_followers', {
+      p_relative_id: relativeId,
+      p_member_ids: recipients
+    });
+    if (result.error) throw result.error;
+    await reloadContext();
+  }
+
+  // 生日提醒：提醒时间 + 指定收件人（空收件人 = 所有已绑定推送的成员）。
+  async function saveBirthdaySettings(input) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const memberId = input && input.memberId;
+    if (!memberId) throw new Error('MEMBER_REQUIRED');
+    const reminders = Array.isArray(input.reminders) ? input.reminders : [];
+    const recipients = Array.isArray(input.recipients) ? input.recipients : [];
+
+    const removed = await client.from('member_reminders').delete().eq('member_id', memberId);
+    if (removed.error) throw removed.error;
+    if (reminders.length) {
+      const rows = reminders.map(function (item) {
+        return {
+          family_id: ctx.familyId,
+          member_id: memberId,
+          offset_days: Number(item.offset),
+          remind_time: String(item.time || '09:00').slice(0, 5),
+          enabled: true
+        };
+      });
+      const inserted = await client.from('member_reminders').insert(rows);
+      if (inserted.error) throw inserted.error;
+    }
+
+    const removedRecipients = await client
+      .from('member_birthday_recipients')
+      .delete()
+      .eq('member_id', memberId);
+    if (removedRecipients.error &&
+        !/does not exist|schema cache|Could not find the table/i.test(removedRecipients.error.message || '')) {
+      throw removedRecipients.error;
+    }
+    if (recipients.length) {
+      const rows = recipients.map(function (recipientId) {
+        return {
+          family_id: ctx.familyId,
+          member_id: memberId,
+          recipient_member_id: recipientId
+        };
+      });
+      const inserted = await client.from('member_birthday_recipients').insert(rows);
+      if (inserted.error) throw inserted.error;
+    }
+
+    await reloadContext();
+  }
+
   function applyContext(context) {
     const patch = {
       assets: context.assets,
       members: context.members,
       categories: context.categories,
       notes: context.notes,
+      growthRecords: context.growthRecords,
+      healthEvents: context.healthEvents,
+      birthdayRecipients: context.birthdayRecipients,
+      relatives: context.relatives,
+      familySettings: context.familySettings,
       currentUser: context.currentUser,
       family: context.familyMeta,
       storage: context.storage
@@ -862,7 +1152,7 @@
     try {
       const context = await loadContext(user);
       ctx = context;
-      // 先替换数据和侧栏，再隐藏登录卡片，避免闪一下演示数据。
+      // 先替换数据和侧栏，再隐藏登录卡片，避免闪一下空数据。
       applyContext(context);
       hideGate();
     } finally {
@@ -918,7 +1208,7 @@
       important: !!input.important,
       pinned: !!input.pinned,
       remind_at: input.remind ? new Date(input.remind).toISOString() : null,
-      remind_repeat: input.repeat === 'monthly' || input.repeat === 'yearly' ? input.repeat : 'none',
+      remind_repeat: /^(daily|monthly|yearly)$/.test(String(input.repeat || '')) ? input.repeat : 'none',
       remind_until: input.repeatUntil || null,
       remind_offsets: Array.isArray(input.offsets) && input.offsets.length
         ? input.offsets.map(Number).filter(function (n) { return Number.isInteger(n) && n <= 0 && n >= -365; })
@@ -1112,6 +1402,22 @@
     return ext && ext.length <= 6 && /^[a-z0-9]+$/i.test(ext) ? ext.toUpperCase() : 'FILE';
   }
 
+  // Supabase Storage 的 object key 只接受 ASCII 字母数字和少量符号，
+  // 中文/emoji 会直接返回 400 "Invalid key"。这里把文件名压成安全名，
+  // 原始中文名由资料名称（title）保留用于展示和下载。
+  function storageSafeName(name) {
+    const original = String(name || 'file');
+    const dot = original.lastIndexOf('.');
+    const rawExt = dot > 0 ? original.slice(dot + 1) : '';
+    const ext = /^[A-Za-z0-9]{1,8}$/.test(rawExt) ? rawExt.toLowerCase() : '';
+    const base = dot > 0 ? original.slice(0, dot) : original;
+    const ascii = base
+      .replace(/[^A-Za-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(-60);
+    return (ascii || 'file') + (ext ? '.' + ext : '');
+  }
+
   async function uploadPlainAsset(payload, handlers) {
     if (!ctx) throw new Error('AUTH_REQUIRED');
     const file = payload.file;
@@ -1121,9 +1427,7 @@
     const onProgress = options.onProgress || function () {};
 
     onProgress({ phase: 'uploading', ratio: 0.2 });
-    const safeName = String(file.name || 'file')
-      .replace(/[\\/:*?"<>|]/g, '_')
-      .slice(-80);
+    const safeName = storageSafeName(file.name);
     const storagePath = `${ctx.familyId}/${ctx.user.id}/${crypto.randomUUID()}-${safeName}`;
     const uploaded = await client.storage
       .from('files')
@@ -1177,6 +1481,17 @@
     if (signed.error) throw signed.error;
     window.open(signed.data.signedUrl, '_blank', 'noopener');
     return signed.data.signedUrl;
+  }
+
+  async function downloadEncryptedAsset(assetId, passphrase) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    if (!window.FVVault || typeof window.FVVault.downloadEncryptedAsset !== 'function') {
+      throw new Error('加密模块还没有加载，请刷新页面后重试');
+    }
+    const asset = (ctx.assets || []).find(function (a) { return a.id === assetId; });
+    if (!asset) throw new Error('资料不存在');
+    if (!passphrase) throw new Error('请输入加密口令');
+    return window.FVVault.downloadEncryptedAsset(client, asset, passphrase);
   }
 
   async function getPushBindings() {
@@ -1237,6 +1552,116 @@
     return result.data;
   }
 
+  async function updateDisplayName(name) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const value = String(name || '').trim().slice(0, 40);
+    if (!value) throw new Error('NAME_REQUIRED');
+    const profile = await client
+      .from('profiles')
+      .update({ display_name: value })
+      .eq('id', ctx.user.id);
+    if (profile.error) throw profile.error;
+    // 同步自己对应的成员名；普通成员没有成员管理权限时忽略。
+    const member = await client
+      .from('family_members')
+      .update({ name: value })
+      .eq('family_id', ctx.familyId)
+      .eq('linked_user_id', ctx.user.id);
+    if (member.error && !/row-level security|permission denied/i.test(member.error.message || '')) {
+      throw member.error;
+    }
+    await reloadContext();
+  }
+
+  async function listFamilies() {
+    if (!client || !ctx) return [];
+    const result = await client
+      .from('family_access')
+      .select('family_id, role, families(id, name)')
+      .eq('user_id', ctx.user.id);
+    if (result.error) throw result.error;
+    return (result.data || []).map(function (row) {
+      return {
+        id: row.family_id,
+        name: (row.families && row.families.name) || '家庭空间',
+        role: row.role
+      };
+    });
+  }
+
+  async function switchFamily(familyId) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    if (!familyId) throw new Error('FAMILY_NOT_FOUND');
+    writeStore(FAMILY_KEY, familyId);
+    await reloadContext();
+  }
+
+  async function createFamily(name, displayName) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const familyName = String(name || '').trim().slice(0, 60);
+    if (!familyName) throw new Error('FAMILY_NAME_REQUIRED');
+    const result = await client.rpc('create_family', {
+      p_name: familyName,
+      p_display_name: displayName || (ctx.currentUser && ctx.currentUser.name) || null
+    });
+    if (result.error) throw result.error;
+    writeStore(FAMILY_KEY, result.data);
+    await reloadContext();
+    return result.data;
+  }
+
+  // 管理员为成员创建手机号账号并直接加入家庭（Edge Function，service_role 在服务端）。
+  async function createMemberAccount(input) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const result = await client.functions.invoke('admin-create-user', {
+      body: {
+        memberId: input && input.memberId,
+        phone: input && input.phone,
+        password: input && input.password,
+        role: (input && input.role) || 'member'
+      }
+    });
+    if (result.error) throw result.error;
+    if (!result.data || result.data.error) {
+      throw new Error((result.data && result.data.error) || 'CREATE_FAILED');
+    }
+    await reloadContext();
+    return result.data;
+  }
+
+  async function setMemberRole(memberId, role) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    if (!memberId) throw new Error('MEMBER_REQUIRED');
+    const result = await client.rpc('set_member_role', {
+      p_member_id: memberId,
+      p_role: role === 'admin' || role === 'viewer' ? role : 'member'
+    });
+    if (result.error) throw result.error;
+    await reloadContext();
+  }
+
+  async function saveFamilySettings(input) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const row = {
+      family_id: ctx.familyId,
+      member_add: !input || input.memberAdd !== false,
+      private_links: !input || input.privateLinks !== false,
+      expiry_reminder: !input || input.expiryReminder !== false,
+      device_verify: !!input && input.deviceVerify === true
+    };
+    const result = await client.from('family_settings').upsert(row, { onConflict: 'family_id' });
+    if (result.error) throw result.error;
+    await reloadContext();
+  }
+
+  async function changePassword(password) {
+    if (!client) throw new Error('AUTH_REQUIRED');
+    const value = String(password || '');
+    if (value.length < 6) throw new Error('PASSWORD_TOO_SHORT');
+    const result = await client.auth.updateUser({ password: value });
+    if (result.error) throw result.error;
+  }
+
   async function signOut() {
     try {
       if (client) await client.auth.signOut();
@@ -1253,7 +1678,8 @@
     captureInvite();
     const ok = await ensureSdk();
     if (!ok) {
-      console.warn('[家序] 无法加载 Supabase SDK，继续使用演示数据。');
+      console.warn('[家序] 无法加载 Supabase SDK。');
+      showGate('login');
       return;
     }
     client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -1302,8 +1728,23 @@
     canEditAsset: canEditAsset,
     uploadPlainAsset: uploadPlainAsset,
     downloadPlainAsset: downloadPlainAsset,
+    downloadEncryptedAsset: downloadEncryptedAsset,
     saveNote: saveNote,
     deleteNote: deleteNote,
+    saveGrowthRecord: saveGrowthRecord,
+    deleteGrowthRecord: deleteGrowthRecord,
+    saveHealthEvent: saveHealthEvent,
+    deleteHealthEvent: deleteHealthEvent,
+    saveBirthdaySettings: saveBirthdaySettings,
+    saveRelative: saveRelative,
+    deleteRelative: deleteRelative,
+    saveRelativeSettings: saveRelativeSettings,
+    setMemberRole: setMemberRole,
+    createMemberAccount: createMemberAccount,
+    saveFamilySettings: saveFamilySettings,
+    listFamilies: listFamilies,
+    switchFamily: switchFamily,
+    createFamily: createFamily,
     refreshNotes: refreshNotes,
     sendPushTest: sendPushTest,
     getPushBindings: getPushBindings,
@@ -1314,8 +1755,12 @@
     canManageMembers: canManageMembers,
     createFamilyInvite: createFamilyInvite,
     consumeInviteNotice: consumeInviteNotice,
+    getAccessToken: getAccessToken,
+    getOcrEndpoint: getOcrEndpoint,
     refresh: refreshAssets,
     reload: reloadContext,
+    updateDisplayName: updateDisplayName,
+    changePassword: changePassword,
     signOut: signOut,
     openAuth: function () { showGate('login'); },
     getUser: function () { return ctx ? ctx.currentUser : null; }

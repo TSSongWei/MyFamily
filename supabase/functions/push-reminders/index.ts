@@ -7,6 +7,7 @@ import {
   addDays,
   clampDay,
   formatShanghai,
+  formatShanghaiDay,
   fromShanghaiParts,
   isDue,
   offsetLabel,
@@ -15,6 +16,13 @@ import {
   toShanghaiParts,
 } from '../_shared/reminders.ts';
 import { sendServerChan } from '../_shared/serverchan.ts';
+import {
+  CHECKUP_PLAN,
+  NIP_VACCINE_PLAN,
+  addMonthsToParts,
+  healthSubjectId,
+  normalizeVaccineName,
+} from '../_shared/child-health.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -61,8 +69,10 @@ function parseTime(value: string) {
 
 type Candidate = {
   family_id: string | null;
-  source: 'note' | 'member' | 'asset';
+  source: 'note' | 'member' | 'asset' | 'health';
   subject_id: string;
+  // 生日提醒的指定收件人（成员 id）；为空表示所有绑定成员。
+  target_member_ids?: string[] | null;
   occurrence_at: Date;
   offset_days: number;
   reminder_at: Date;
@@ -86,6 +96,10 @@ async function collectNotes(now: Date, windowStart: Date, windowEnd: Date): Prom
 
   const out: Candidate[] = [];
   const nowLocal = toShanghaiParts(now);
+  // 逾期记事本提醒也并入每天 09:00 的汇总消息。
+  const todayUtc = Date.UTC(nowLocal.year, nowLocal.month - 1, nowLocal.day);
+  const catchUpAt = fromShanghaiParts(nowLocal.year, nowLocal.month, nowLocal.day, 9, 0);
+  const catchUpDue = isDue(catchUpAt, now, windowStart, windowEnd);
 
   for (const note of data || []) {
     const base = new Date(note.remind_at);
@@ -96,6 +110,69 @@ async function collectNotes(now: Date, windowStart: Date, windowEnd: Date): Prom
       : [0];
     const repeat = note.remind_repeat || 'none';
     const until = note.remind_until ? parseDateParts(note.remind_until) : null;
+    const noteDayUtc = Date.UTC(local.year, local.month - 1, local.day);
+    const untilEndUtc = until ? Date.UTC(until.year, until.month - 1, until.day) : null;
+
+    // 一次性提醒已过期但还没处理：每天 09:00 汇总里再提醒一次，最长补推 30 天。
+    const overdueDays = Math.floor((todayUtc - noteDayUtc) / 86400000);
+    if (
+      catchUpDue && repeat === 'none' &&
+      overdueDays >= 1 && overdueDays <= 30 &&
+      (untilEndUtc === null || noteDayUtc <= untilEndUtc)
+    ) {
+      out.push({
+        family_id: note.family_id,
+        source: 'note',
+        subject_id: note.id,
+        occurrence_at: base,
+        offset_days: 0,
+        reminder_at: catchUpAt,
+        title: note.title,
+        created_by: note.created_by,
+        context: `已逾期 ${overdueDays} 天 · 记事本提醒`,
+      });
+    }
+
+    if (repeat === 'daily') {
+      // 每天一次：对每个「提前 N 天」反推 occurrence，让提醒时间落在今天。
+      const baseUtc = Date.UTC(local.year, local.month - 1, local.day);
+      for (const offset of offsets) {
+        const occurrence = new Date(
+          Date.UTC(nowLocal.year, nowLocal.month - 1, nowLocal.day - offset),
+        );
+        const occurrenceUtc = Date.UTC(
+          occurrence.getUTCFullYear(),
+          occurrence.getUTCMonth(),
+          occurrence.getUTCDate(),
+        );
+        if (occurrenceUtc < baseUtc) continue;
+        if (until) {
+          const end = Date.UTC(until.year, until.month - 1, until.day);
+          if (occurrenceUtc > end) continue;
+        }
+        const eventAt = fromShanghaiParts(
+          occurrence.getUTCFullYear(),
+          occurrence.getUTCMonth() + 1,
+          occurrence.getUTCDate(),
+          local.hour,
+          local.minute,
+        );
+        const reminderAt = addDays(eventAt, offset);
+        if (!isDue(reminderAt, now, windowStart, windowEnd)) continue;
+        out.push({
+          family_id: note.family_id,
+          source: 'note',
+          subject_id: note.id,
+          occurrence_at: eventAt,
+          offset_days: offset,
+          reminder_at: reminderAt,
+          title: note.title,
+          created_by: note.created_by,
+          context: offsetLabel(offset) + ' · 每日',
+        });
+      }
+      continue;
+    }
 
     const occurrences: { year: number; month: number; day: number }[] = [];
     if (repeat === 'none') {
@@ -150,6 +227,8 @@ async function collectMembers(now: Date, windowStart: Date, windowEnd: Date): Pr
   if (FAMILY_FILTER) memberQuery = memberQuery.eq('family_id', FAMILY_FILTER);
   const { data: members, error: memberError } = await memberQuery;
   if (memberError) throw memberError;
+
+  // 小家庭的生日提醒固定发给所有已绑定推送的家人；亲人的关注人在 relatives 里单独配置。
 
   const { data: plans, error: planError } = await supabase
     .from('member_reminders')
@@ -207,6 +286,61 @@ async function collectMembers(now: Date, windowStart: Date, windowEnd: Date): Pr
   return out;
 }
 
+// 亲人只用于生日提醒：不是家庭成员，但会按各自关注人推送。
+async function collectRelatives(now: Date, windowStart: Date, windowEnd: Date): Promise<Candidate[]> {
+  let query = supabase
+    .from('relatives')
+    .select('id,family_id,name,birthday,birthday_calendar,birthday_is_leap,push_member_ids,reminder_offsets,remind_time');
+  if (FAMILY_FILTER) query = query.eq('family_id', FAMILY_FILTER);
+  const { data, error } = await query;
+  if (error) {
+    if (/does not exist|Could not find the table|schema cache/i.test(error.message || '')) return [];
+    throw error;
+  }
+
+  const out: Candidate[] = [];
+  const nowLocal = toShanghaiParts(now);
+  for (const relative of data || []) {
+    const birth = parseDateParts(relative.birthday);
+    const lunar = relative.birthday_calendar === 'lunar';
+    const targets = Array.isArray(relative.push_member_ids)
+      ? relative.push_member_ids.filter(Boolean).map(String)
+      : [];
+    const offsets = Array.isArray(relative.reminder_offsets) && relative.reminder_offsets.length
+      ? relative.reminder_offsets
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n <= 0 && n >= -365)
+      : [-7, -1, 0];
+    const time = parseTime(relative.remind_time);
+
+    for (let k = -1; k <= 1; k += 1) {
+      const targetYear = nowLocal.year + k;
+      const solar = lunar
+        ? lunarToSolar(targetYear, birth.month, birth.day, !!relative.birthday_is_leap)
+        : { year: targetYear, month: birth.month, day: clampDay(targetYear, birth.month, birth.day) };
+      if (!solar) continue;
+
+      for (const offset of (offsets.length ? offsets : [-7, -1, 0])) {
+        const eventAt = fromShanghaiParts(solar.year, solar.month, solar.day, time.hour, time.minute);
+        const reminderAt = addDays(eventAt, offset);
+        if (!isDue(reminderAt, now, windowStart, windowEnd)) continue;
+        out.push({
+          family_id: relative.family_id,
+          source: 'member',
+          subject_id: relative.id,
+          target_member_ids: targets.length ? targets : null,
+          occurrence_at: eventAt,
+          offset_days: offset,
+          reminder_at: reminderAt,
+          title: `${relative.name} 的生日`,
+          context: offsetLabel(offset) + ' · 亲人',
+        });
+      }
+    }
+  }
+  return out;
+}
+
 async function collectAssets(now: Date, windowStart: Date, windowEnd: Date): Promise<Candidate[]> {
   let query = supabase
     .from('assets')
@@ -216,8 +350,21 @@ async function collectAssets(now: Date, windowStart: Date, windowEnd: Date): Pro
   const { data, error } = await query;
   if (error) throw error;
 
+  // 家庭可以关闭“到期提醒”。
+  const disabledFamilies = new Set<string>();
+  const settingsResult = await supabase
+    .from('family_settings')
+    .select('family_id')
+    .eq('expiry_reminder', false);
+  if (!settingsResult.error) {
+    for (const row of settingsResult.data || []) disabledFamilies.add(String(row.family_id));
+  } else if (!/does not exist|Could not find the table|schema cache/i.test(settingsResult.error.message || '')) {
+    throw settingsResult.error;
+  }
+
   const out: Candidate[] = [];
   for (const asset of data || []) {
+    if (disabledFamilies.has(String(asset.family_id))) continue;
     const exp = parseDateParts(asset.expires_on);
     const eventAt = fromShanghaiParts(exp.year, exp.month, exp.day, 9, 0);
     for (const offset of [-30, -1, 0]) {
@@ -232,6 +379,113 @@ async function collectAssets(now: Date, windowStart: Date, windowEnd: Date): Pro
         reminder_at: reminderAt,
         title: asset.title,
         context: offsetLabel(offset) + '到期',
+      });
+    }
+  }
+  return out;
+}
+
+// 疫苗 / 儿保：按孩子生日和已记录的接种数据推算，提前 1 周生成待办推送。
+async function collectHealth(now: Date, windowStart: Date, windowEnd: Date): Promise<Candidate[]> {
+  let memberQuery = supabase
+    .from('family_members')
+    .select('id,family_id,name,birthday,birthday_calendar,birthday_is_leap,is_child')
+    .eq('is_child', true)
+    .not('birthday', 'is', null);
+  if (FAMILY_FILTER) memberQuery = memberQuery.eq('family_id', FAMILY_FILTER);
+  const { data: members, error: memberError } = await memberQuery;
+  if (memberError) throw memberError;
+  if (!members || !members.length) return [];
+
+  const memberIds = members.map((member: any) => member.id);
+  const { data: records, error: recordError } = await supabase
+    .from('child_health_events')
+    .select('member_id,kind,title,dose')
+    .in('member_id', memberIds);
+  if (recordError) {
+    // 数据表是后加的：还没迁移时不影响其它提醒。
+    if (/does not exist|Could not find the table|schema cache/i.test(recordError.message || '')) return [];
+    throw recordError;
+  }
+
+  const done = new Set<string>();
+  for (const row of records || []) {
+    done.add(row.kind === 'checkup'
+      ? `checkup:${row.title}`
+      : `vaccine:${normalizeVaccineName(row.title)}#${row.dose || 1}`);
+  }
+
+  const items: { kind: 'vaccine' | 'checkup'; title: string; dose: number | null; months: number }[] = [];
+  for (const group of NIP_VACCINE_PLAN) {
+    for (const dose of group.doses) {
+      items.push({ kind: 'vaccine', title: group.title, dose: dose.dose, months: dose.months });
+    }
+  }
+  for (const checkup of CHECKUP_PLAN) {
+    items.push({ kind: 'checkup', title: checkup.title, dose: null, months: checkup.months });
+  }
+
+  const todayParts = toShanghaiParts(now);
+  // 逾期补推固定在每天 09:00 发一次，和普通提醒的时间保持一致。
+  const todayReminder = fromShanghaiParts(todayParts.year, todayParts.month, todayParts.day, 9, 0);
+  const catchUpDue = isDue(todayReminder, now, windowStart, windowEnd);
+
+  const out: Candidate[] = [];
+  for (const member of members) {
+    const birth = parseDateParts(member.birthday);
+    let solar = { year: birth.year, month: birth.month, day: birth.day };
+    if (member.birthday_calendar === 'lunar') {
+      const converted = lunarToSolar(birth.year, birth.month, birth.day, !!member.birthday_is_leap);
+      if (!converted) continue;
+      solar = converted;
+    }
+
+    for (const item of items) {
+      const key = item.kind === 'checkup'
+        ? `checkup:${item.title}`
+        : `vaccine:${item.title}#${item.dose || 1}`;
+      if (done.has(key)) continue;
+
+      const due = addMonthsToParts(solar.year, solar.month, solar.day, item.months);
+      const occurrenceAt = fromShanghaiParts(due.year, due.month, due.day, 9, 0);
+      const label = item.kind === 'checkup'
+        ? item.title
+        : `${item.title}${item.dose ? ` 第 ${item.dose} 剂` : ''}`;
+      const subjectId = healthSubjectId(`${member.id}:${key}`);
+
+      const overdueDays = Math.round(
+        (Date.UTC(todayParts.year, todayParts.month - 1, todayParts.day) -
+          Date.UTC(due.year, due.month - 1, due.day)) / 86400000,
+      );
+      if (overdueDays > 0) {
+        // 已过预定日期但还没记录：全部并入当天 09:00 的汇总消息。
+        // 发送环节按接收人按天去重，同一项一天只会出现一次。
+        if (!catchUpDue) continue;
+        out.push({
+          family_id: member.family_id,
+          source: 'health',
+          subject_id: subjectId,
+          occurrence_at: occurrenceAt,
+          offset_days: 0,
+          reminder_at: todayReminder,
+          title: `${member.name} · ${label}`,
+          context: `已到期 ${overdueDays} 天 · ` + (item.kind === 'checkup' ? '儿保体检' : '疫苗接种'),
+        });
+        continue;
+      }
+
+      const reminderAt = addDays(occurrenceAt, -7);
+      if (!isDue(reminderAt, now, windowStart, windowEnd)) continue;
+
+      out.push({
+        family_id: member.family_id,
+        source: 'health',
+        subject_id: subjectId,
+        occurrence_at: occurrenceAt,
+        offset_days: -7,
+        reminder_at: reminderAt,
+        title: `${member.name} · ${label}`,
+        context: '提前 1 周 · ' + formatShanghaiDay(occurrenceAt) + (item.kind === 'checkup' ? ' 儿保体检' : ' 接种'),
       });
     }
   }
@@ -266,7 +520,7 @@ function buildDigest(candidates: Candidate[]): string {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
   }
-  let content = `今天共有 **${candidates.length}** 条提醒：\n\n`;
+  let content = `本次共有 **${candidates.length}** 条提醒：\n\n`;
   for (const [label, items] of groups) {
     content += `### ${label}\n`;
     for (const item of items) {
@@ -289,6 +543,21 @@ async function loadSent(channel: string, from: Date, to: Date, recipientKey: str
   if (error) throw error;
   return new Set((data || []).map((row) =>
     `${row.source}:${row.subject_id}:${new Date(row.reminder_at).toISOString()}`));
+}
+
+// 逾期补推按接收人按天去重：同一项（疫苗/体检）每天只提醒一次。
+async function loadTodayHealthSubjects(recipientKey: string, now: Date): Promise<Set<string>> {
+  const parts = toShanghaiParts(now);
+  const dayStart = fromShanghaiParts(parts.year, parts.month, parts.day, 0, 0);
+  const { data, error } = await supabase
+    .from('reminder_deliveries')
+    .select('subject_id')
+    .eq('channel', 'serverchan')
+    .eq('source', 'health')
+    .eq('recipient_key', recipientKey)
+    .gte('sent_at', dayStart.toISOString());
+  if (error) throw error;
+  return new Set((data || []).map((row: any) => String(row.subject_id)));
 }
 
 async function recordDeliveries(items: Candidate[], channel: string, recipientKey: string) {
@@ -321,8 +590,9 @@ Deno.serve(async (req) => {
 
   try {
     const now = new Date();
-    const localNow = toShanghaiParts(now);
-    if (localNow.hour < 9) return json({ sent: false, reason: 'BEFORE_09_00' });
+    // 按提醒时间前后 15 分钟投递，不再攒到 09:00 的当天摘要。
+    const windowStart = new Date(now.getTime() - 15 * 60 * 1000);
+    const windowEnd = new Date(now.getTime() + 15 * 60 * 1000);
 
     let bindings: any[] = [];
     const bindingsResult = await supabase
@@ -342,20 +612,28 @@ Deno.serve(async (req) => {
       return json({ error: 'PUSH_PROVIDER_NOT_CONFIGURED' }, 500);
     }
 
-    const dayStart = fromShanghaiParts(localNow.year, localNow.month, localNow.day, 0, 0);
-    const dayEnd = fromShanghaiParts(localNow.year, localNow.month, localNow.day, 23, 59);
-    const [notes, members, assets] = await Promise.all([
-      collectNotes(now, dayStart, dayEnd),
-      collectMembers(now, dayStart, dayEnd),
-      collectAssets(now, dayStart, dayEnd),
+    const [notes, members, relativesDue, assets, health] = await Promise.all([
+      collectNotes(now, windowStart, windowEnd),
+      collectMembers(now, windowStart, windowEnd),
+      collectRelatives(now, windowStart, windowEnd),
+      collectAssets(now, windowStart, windowEnd),
+      collectHealth(now, windowStart, windowEnd),
     ]);
-    const allCandidates = [...notes, ...members, ...assets]
-      .sort((a, b) => a.reminder_at.getTime() - b.reminder_at.getTime());
+    const seenCandidates = new Set<string>();
+    const allCandidates = [...notes, ...members, ...relativesDue, ...assets, ...health]
+      .sort((a, b) => a.reminder_at.getTime() - b.reminder_at.getTime())
+      .filter((item) => {
+        // 「每日 + 多个提前项」可能在同一个提醒时间生成多条重复候选，这里按去重键合并。
+        const key = candidateKey(item);
+        if (seenCandidates.has(key)) return false;
+        seenCandidates.add(key);
+        return true;
+      });
 
     if (bindings.length) {
       const { data: memberRows, error: memberError } = await supabase
         .from('family_members')
-        .select('id,family_id,linked_user_id')
+        .select('id,family_id,linked_user_id,in_household')
         .not('linked_user_id', 'is', null);
       if (memberError) throw memberError;
       const memberById = new Map((memberRows || []).map((m) => [m.id, m]));
@@ -363,6 +641,8 @@ Deno.serve(async (req) => {
       let total = 0;
       for (const binding of bindings) {
         const member = memberById.get(binding.member_id);
+        // 只有小家庭成员接收推送；亲人只作为生日提醒对象。
+        if (member && member.in_household === false) continue;
         const notesForMember = member && member.linked_user_id
           ? allCandidates.filter((item) =>
             item.source === 'note' &&
@@ -370,7 +650,7 @@ Deno.serve(async (req) => {
             item.created_by === member.linked_user_id)
           : [];
         const general = allCandidates.filter((item) =>
-          (item.source === 'member' || item.source === 'asset') &&
+          (item.source === 'member' || item.source === 'asset' || item.source === 'health') &&
           item.family_id === binding.family_id);
         const recipientCandidates = [...notesForMember, ...general]
           .sort((a, b) => a.reminder_at.getTime() - b.reminder_at.getTime());
@@ -378,11 +658,21 @@ Deno.serve(async (req) => {
 
         const sentKeys = await loadSent(
           'serverchan',
-          new Date(dayStart.getTime() - 86400000),
-          dayEnd,
+          new Date(now.getTime() - 86400000),
+          new Date(now.getTime() + 86400000),
           String(binding.member_id),
         );
-        const due = recipientCandidates.filter((item) => !sentKeys.has(candidateKey(item)));
+        const recentHealth = await loadTodayHealthSubjects(String(binding.member_id), now);
+        const due = recipientCandidates.filter((item) => {
+          if (sentKeys.has(candidateKey(item))) return false;
+          if (item.source === 'health' && recentHealth.has(String(item.subject_id))) return false;
+          // 生日提醒可按成员指定收件人；未指定则发给所有绑定成员。
+          if (item.target_member_ids && item.target_member_ids.length &&
+              !item.target_member_ids.includes(String(binding.member_id))) {
+            return false;
+          }
+          return true;
+        });
         if (!due.length) continue;
 
         await sendServerChan(
@@ -398,8 +688,16 @@ Deno.serve(async (req) => {
 
     // 兼容旧的单 SendKey 模式
     if (!allCandidates.length) return json({ sent: false, count: 0, provider: 'serverchan' });
-    const sentKeys = await loadSent('serverchan', new Date(dayStart.getTime() - 86400000), dayEnd, 'legacy');
-    const due = allCandidates.filter((item) => !sentKeys.has(candidateKey(item)));
+    const sentKeys = await loadSent(
+      'serverchan',
+      new Date(now.getTime() - 86400000),
+      new Date(now.getTime() + 86400000),
+      'legacy',
+    );
+    const recentHealth = await loadTodayHealthSubjects('legacy', now);
+    const due = allCandidates.filter((item) =>
+      !sentKeys.has(candidateKey(item)) &&
+      !(item.source === 'health' && recentHealth.has(String(item.subject_id))));
     if (!due.length) return json({ sent: false, count: 0, skipped: allCandidates.length, provider: 'serverchan' });
 
     await sendServerChan(

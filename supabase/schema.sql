@@ -120,6 +120,7 @@ create table if not exists public.family_members (
   avatar_color text not null default '#36624F',
   avatar_soft text not null default '#DCE9DF',
   is_child boolean not null default false,
+  in_household boolean not null default true,
   sort_order integer not null default 100,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -139,6 +140,9 @@ alter table public.family_members
     check (birthday_calendar in ('gregorian', 'lunar'));
 alter table public.family_members
   add column if not exists birthday_is_leap boolean not null default false;
+-- 小家庭成员（家人）与亲人：亲人只参与生日提醒，不参与资料归属和推送绑定。
+alter table public.family_members
+  add column if not exists in_household boolean not null default true;
 
 -- ---------- Member birthday reminders ----------
 
@@ -156,6 +160,98 @@ create table if not exists public.member_reminders (
 create index if not exists member_reminders_family_idx
   on public.member_reminders (family_id, member_id);
 
+-- ---------- Birthday reminder recipients（生日提醒收件人） ----------
+-- 某个家人的生日提醒只发给这里列出的成员；没有记录则默认发给所有绑定推送的成员。
+create table if not exists public.member_birthday_recipients (
+  family_id uuid not null references public.families (id) on delete cascade,
+  member_id uuid not null references public.family_members (id) on delete cascade,
+  recipient_member_id uuid not null references public.family_members (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (member_id, recipient_member_id)
+);
+
+create index if not exists member_birthday_recipients_recipient_idx
+  on public.member_birthday_recipients (recipient_member_id);
+
+-- ---------- Relatives（亲人：仅用于生日提醒） ----------
+create table if not exists public.relatives (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 40),
+  relation text not null default '亲人' check (char_length(relation) <= 30),
+  birthday date not null,
+  birthday_calendar text not null default 'lunar'
+    check (birthday_calendar in ('gregorian', 'lunar')),
+  birthday_is_leap boolean not null default false,
+  -- 生日提醒收件人（小家庭成员的 id）；为空表示所有绑定推送的家人。
+  push_member_ids uuid[],
+  reminder_offsets integer[] not null default '{-7,-1,0}',
+  remind_time time not null default '09:00',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists relatives_family_idx
+  on public.relatives (family_id, birthday);
+
+alter table public.relatives
+  add column if not exists reminder_offsets integer[] not null default '{-7,-1,0}';
+alter table public.relatives
+  add column if not exists remind_time time not null default '09:00';
+
+-- ---------- Family settings（家庭开关） ----------
+create table if not exists public.family_settings (
+  family_id uuid primary key references public.families (id) on delete cascade,
+  member_add boolean not null default true,
+  private_links boolean not null default true,
+  expiry_reminder boolean not null default true,
+  device_verify boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+-- ---------- Growth records（身高体重等成长记录） ----------
+
+create table if not exists public.growth_records (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  member_id uuid not null references public.family_members (id) on delete cascade,
+  recorded_on date not null,
+  height_cm numeric(5, 1) check (height_cm is null or height_cm between 0 and 250),
+  weight_kg numeric(5, 1) check (weight_kg is null or weight_kg between 0 and 300),
+  note text check (note is null or char_length(note) <= 500),
+  created_by uuid not null default auth.uid() references auth.users (id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint growth_records_has_value
+    check (height_cm is not null or weight_kg is not null or note is not null)
+);
+
+create index if not exists growth_records_member_idx
+  on public.growth_records (member_id, recorded_on desc);
+create index if not exists growth_records_family_idx
+  on public.growth_records (family_id, recorded_on desc);
+
+-- ---------- Child health（疫苗接种 & 儿保体检） ----------
+
+create table if not exists public.child_health_events (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  member_id uuid not null references public.family_members (id) on delete cascade,
+  kind text not null check (kind in ('vaccine', 'checkup')),
+  title text not null check (char_length(title) between 1 and 120),
+  dose smallint check (dose is null or dose between 1 and 12),
+  given_on date not null,
+  note text not null default '' check (char_length(note) <= 500),
+  created_by uuid not null default auth.uid() references auth.users (id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists child_health_events_member_idx
+  on public.child_health_events (family_id, member_id, given_on desc);
+create index if not exists child_health_events_kind_idx
+  on public.child_health_events (member_id, kind, title);
+
 -- ---------- Notes（富文本记事本） ----------
 
 create table if not exists public.notes (
@@ -169,7 +265,7 @@ create table if not exists public.notes (
   pinned boolean not null default false,
   remind_at timestamptz,
   remind_repeat text not null default 'none'
-    check (remind_repeat in ('none', 'monthly', 'yearly')),
+    check (remind_repeat in ('none', 'daily', 'monthly', 'yearly')),
   remind_until date,
   remind_offsets integer[] not null default '{0}',
   created_at timestamptz not null default now(),
@@ -179,9 +275,29 @@ create table if not exists public.notes (
 -- 旧项目补字段
 alter table public.notes
   add column if not exists remind_repeat text not null default 'none'
-    check (remind_repeat in ('none', 'monthly', 'yearly'));
+    check (remind_repeat in ('none', 'daily', 'monthly', 'yearly'));
 alter table public.notes
   add column if not exists remind_until date;
+
+-- 旧库的 remind_repeat check 只允许 none/monthly/yearly，这里统一放开 daily。
+do $$
+declare
+  con record;
+begin
+  for con in
+    select conname
+    from pg_constraint
+    where conrelid = 'public.notes'::regclass
+      and contype = 'c'
+      and pg_get_constraintdef(oid) like '%remind_repeat%'
+  loop
+    execute format('alter table public.notes drop constraint %I', con.conname);
+  end loop;
+  alter table public.notes
+    add constraint notes_remind_repeat_check
+    check (remind_repeat in ('none', 'daily', 'monthly', 'yearly'));
+end $$;
+
 alter table public.notes
   add column if not exists remind_offsets integer[] not null default '{0}';
 
@@ -218,6 +334,12 @@ alter table public.reminder_deliveries
     unique (channel, source, subject_id, reminder_at, recipient_key);
 alter table public.reminder_deliveries
   alter column channel set default 'serverchan';
+-- 疫苗 / 儿保提醒使用 health 来源，兼容旧表的 source 约束。
+alter table public.reminder_deliveries
+  drop constraint if exists reminder_deliveries_source_check;
+alter table public.reminder_deliveries
+  add constraint reminder_deliveries_source_check
+  check (source in ('note', 'member', 'asset', 'health'));
 
 create index if not exists reminder_deliveries_reminder_idx
   on public.reminder_deliveries (channel, reminder_at desc);
@@ -423,6 +545,26 @@ for each row execute function public.touch_updated_at();
 drop trigger if exists assets_touch_updated_at on public.assets;
 create trigger assets_touch_updated_at
 before update on public.assets
+for each row execute function public.touch_updated_at();
+
+drop trigger if exists growth_records_touch_updated_at on public.growth_records;
+create trigger growth_records_touch_updated_at
+before update on public.growth_records
+for each row execute function public.touch_updated_at();
+
+drop trigger if exists child_health_events_touch_updated_at on public.child_health_events;
+create trigger child_health_events_touch_updated_at
+before update on public.child_health_events
+for each row execute function public.touch_updated_at();
+
+drop trigger if exists relatives_touch_updated_at on public.relatives;
+create trigger relatives_touch_updated_at
+before update on public.relatives
+for each row execute function public.touch_updated_at();
+
+drop trigger if exists family_settings_touch_updated_at on public.family_settings;
+create trigger family_settings_touch_updated_at
+before update on public.family_settings
 for each row execute function public.touch_updated_at();
 
 -- Keep a denormalized trigram-search field (array_to_string is not immutable,
@@ -1027,6 +1169,90 @@ $$;
 revoke all on function public.family_storage_bytes(uuid) from public;
 grant execute on function public.family_storage_bytes(uuid) to authenticated;
 
+-- 亲人关注人：家庭里的任何成员都可以给自己和其他家人勾选关注。
+create or replace function public.set_relative_followers(p_relative_id uuid, p_member_ids uuid[])
+returns public.relatives
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  rel public.relatives;
+begin
+  select * into rel from public.relatives where id = p_relative_id;
+  if not found then
+    raise exception 'RELATIVE_NOT_FOUND';
+  end if;
+  if not public.is_family_member(rel.family_id) then
+    raise exception 'FORBIDDEN';
+  end if;
+
+  update public.relatives r
+  set push_member_ids = coalesce((
+    select array_agg(m.id order by m.sort_order, m.name)
+    from public.family_members m
+    where m.family_id = rel.family_id
+      and m.id = any(coalesce(p_member_ids, '{}'::uuid[]))
+  ), '{}'::uuid[])
+  where r.id = p_relative_id
+  returning * into rel;
+
+  return rel;
+end;
+$$;
+revoke all on function public.set_relative_followers(uuid, uuid[]) from public;
+grant execute on function public.set_relative_followers(uuid, uuid[]) to authenticated;
+
+-- 成员角色：owner/admin 可调整已绑定账号的成员；admin 的授予/撤销只有 owner 能做。
+create or replace function public.set_member_role(p_member_id uuid, p_role public.family_role)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_family uuid;
+  v_user uuid;
+  v_caller public.family_role;
+  v_current public.family_role;
+begin
+  select family_id, linked_user_id into v_family, v_user
+  from public.family_members where id = p_member_id;
+  if v_family is null then
+    raise exception 'MEMBER_NOT_FOUND';
+  end if;
+  if v_user is null then
+    raise exception 'MEMBER_NOT_LINKED';
+  end if;
+  if p_role not in ('admin', 'member', 'viewer') then
+    raise exception 'INVALID_ROLE';
+  end if;
+
+  select role into v_caller from public.family_access
+  where family_id = v_family and user_id = auth.uid();
+  if v_caller is null or v_caller not in ('owner', 'admin') then
+    raise exception 'FORBIDDEN';
+  end if;
+
+  select role into v_current from public.family_access
+  where family_id = v_family and user_id = v_user;
+  if v_current is null then
+    raise exception 'ACCESS_NOT_FOUND';
+  end if;
+  if v_current = 'owner' then
+    raise exception 'CANNOT_CHANGE_OWNER';
+  end if;
+  if (p_role = 'admin' or v_current = 'admin') and v_caller <> 'owner' then
+    raise exception 'ONLY_OWNER_CAN_MANAGE_ADMIN';
+  end if;
+
+  update public.family_access set role = p_role
+  where family_id = v_family and user_id = v_user;
+end;
+$$;
+revoke all on function public.set_member_role(uuid, public.family_role) from public;
+grant execute on function public.set_member_role(uuid, public.family_role) to authenticated;
+
 -- ---------- RLS ----------
 
 alter table public.profiles enable row level security;
@@ -1035,6 +1261,11 @@ alter table public.family_access enable row level security;
 alter table public.categories enable row level security;
 alter table public.family_members enable row level security;
 alter table public.member_reminders enable row level security;
+alter table public.member_birthday_recipients enable row level security;
+alter table public.relatives enable row level security;
+alter table public.family_settings enable row level security;
+alter table public.growth_records enable row level security;
+alter table public.child_health_events enable row level security;
 alter table public.notes enable row level security;
 alter table public.push_bindings enable row level security;
 alter table public.reminder_deliveries enable row level security;
@@ -1107,6 +1338,105 @@ create policy "member_reminders manage admins"
   on public.member_reminders for all to authenticated
   using (public.is_family_admin(family_id))
   with check (public.is_family_admin(family_id));
+
+drop policy if exists "birthday recipients read family" on public.member_birthday_recipients;
+create policy "birthday recipients read family"
+  on public.member_birthday_recipients for select to authenticated
+  using (public.is_family_member(family_id));
+
+drop policy if exists "birthday recipients manage admins" on public.member_birthday_recipients;
+create policy "birthday recipients manage admins"
+  on public.member_birthday_recipients for all to authenticated
+  using (public.is_family_admin(family_id))
+  with check (public.is_family_admin(family_id));
+
+drop policy if exists "relatives read family" on public.relatives;
+create policy "relatives read family"
+  on public.relatives for select to authenticated
+  using (public.is_family_member(family_id));
+
+drop policy if exists "relatives manage admins" on public.relatives;
+create policy "relatives manage admins"
+  on public.relatives for all to authenticated
+  using (public.is_family_admin(family_id))
+  with check (public.is_family_admin(family_id));
+
+drop policy if exists "family settings read family" on public.family_settings;
+create policy "family settings read family"
+  on public.family_settings for select to authenticated
+  using (public.is_family_member(family_id));
+
+drop policy if exists "family settings manage admins" on public.family_settings;
+create policy "family settings manage admins"
+  on public.family_settings for all to authenticated
+  using (public.is_family_admin(family_id))
+  with check (public.is_family_admin(family_id));
+
+drop policy if exists "growth records read family" on public.growth_records;
+create policy "growth records read family"
+  on public.growth_records for select to authenticated
+  using (public.is_family_member(family_id));
+
+drop policy if exists "growth records insert contributors" on public.growth_records;
+create policy "growth records insert contributors"
+  on public.growth_records for insert to authenticated
+  with check (
+    public.is_family_contributor(family_id)
+    and created_by = auth.uid()
+  );
+
+drop policy if exists "growth records update owner or admin" on public.growth_records;
+create policy "growth records update owner or admin"
+  on public.growth_records for update to authenticated
+  using (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  )
+  with check (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  );
+
+drop policy if exists "growth records delete owner or admin" on public.growth_records;
+create policy "growth records delete owner or admin"
+  on public.growth_records for delete to authenticated
+  using (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  );
+
+drop policy if exists "child health read family" on public.child_health_events;
+create policy "child health read family"
+  on public.child_health_events for select to authenticated
+  using (public.is_family_member(family_id));
+
+drop policy if exists "child health insert contributors" on public.child_health_events;
+create policy "child health insert contributors"
+  on public.child_health_events for insert to authenticated
+  with check (
+    public.is_family_contributor(family_id)
+    and created_by = auth.uid()
+  );
+
+drop policy if exists "child health update owner or admin" on public.child_health_events;
+create policy "child health update owner or admin"
+  on public.child_health_events for update to authenticated
+  using (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  )
+  with check (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  );
+
+drop policy if exists "child health delete owner or admin" on public.child_health_events;
+create policy "child health delete owner or admin"
+  on public.child_health_events for delete to authenticated
+  using (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  );
 
 drop policy if exists "assets read family" on public.assets;
 create policy "assets read family"

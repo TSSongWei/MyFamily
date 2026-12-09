@@ -11,10 +11,14 @@
   let members = DATA.members;
   let categories = DATA.categories;
   let notes = DATA.notes || [];
+  let growthRecords = DATA.growthRecords || [];
+  let healthEvents = DATA.healthEvents || [];
+  let birthdayRecipients = DATA.birthdayRecipients || [];
+  let relatives = DATA.relatives || [];
   const devices = DATA.devices || [];
   const icon = window.icon;
-  const VIEWS = ['home', 'library', 'growth', 'notes', 'devices', 'family', 'mine'];
-  const PAGE_NAMES = { home: '总览', library: '资料库', growth: '成长时光', notes: '记事本', devices: '家庭设备', family: '家庭成员', mine: '我的' };
+  const VIEWS = ['home', 'library', 'growth', 'notes', 'reminders', 'devices', 'family', 'mine'];
+  const PAGE_NAMES = { home: '总览', library: '资料库', growth: '成长时光', notes: '记事本', reminders: '提醒管理', devices: '家庭设备', family: '家庭成员', mine: '我的' };
   const TYPE = {
     document: { label: '文档', icon: 'file-text' },
     photo: { label: '照片', icon: 'image' },
@@ -44,10 +48,11 @@
     library: {
       scope: 'all', query: '', member: 'all', category: 'all', status: 'all', mode: 'grid'
     },
-    growthChild: 'manman',
+    growthChild: null,
     addMode: 'link',
     addPreset: {},
     addFile: null,
+    addFiles: [],
     addBusy: false,
     index: {
       scope: 'all', links: true, codes: true, expiry: true, generated: false, working: false
@@ -63,6 +68,26 @@
     lightbox: null,
     memberEdit: null,
     memberBusy: false,
+    measureEdit: null,
+    measureBusy: false,
+    healthEdit: null,
+    healthBusy: false,
+    reminderEdit: null,
+    reminderBusy: false,
+    accountBusy: false,
+    roleEdit: null,
+    roleBusy: false,
+    accountCreate: null,
+    accountCreateBusy: false,
+    relativeEdit: null,
+    relativeBusy: false,
+    relativeCalendar: 'lunar',
+    relativeFormId: null,
+    pushBoundMemberIds: null,
+    ocrFiles: [],
+    ocrPreset: null,
+    ocrMode: 'table',
+    ocrBusy: false,
     editAsset: null,
     editAssetBusy: false,
     familyToggles: {
@@ -146,6 +171,11 @@
     return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
   }
 
+  function loginIdentifier(value) {
+    const text = String(value || '');
+    return text.endsWith('@family.local') ? text.slice(0, -'@family.local'.length) : text;
+  }
+
   function memberBirthdayText(member) {
     if (!member || !member.birthday) return '';
     const parts = String(member.birthday).split('-');
@@ -207,8 +237,13 @@
     return ext && ext.length <= 5 ? ext.toUpperCase() : 'FILE';
   }
 
+  // 小家庭成员：接收推送、拥有资料；亲人不算。
+  function householdMembers() {
+    return members.filter(function (m) { return m.inHousehold !== false; });
+  }
+
   function memberOptions(selected) {
-    return members.map((m) =>
+    return householdMembers().map((m) =>
       '<option value="' + esc(m.id) + '"' + (m.id === selected ? ' selected' : '') + '>' +
       esc(m.name) + ' · ' + esc(m.relation) + '</option>'
     ).join('');
@@ -270,11 +305,13 @@
   }
 
   function render() {
+    hideAssetTitleTip();
     updateNavigation();
     let html = '';
     if (state.view === 'library') html = renderLibrary();
     else if (state.view === 'growth') html = renderGrowth();
     else if (state.view === 'notes') html = renderNotes();
+    else if (state.view === 'reminders') html = renderReminders();
     else if (state.view === 'devices') html = renderDevices();
     else if (state.view === 'family') html = renderFamily();
     else if (state.view === 'mine') html = renderMine();
@@ -285,6 +322,7 @@
 
   function navigate(view) {
     if (!VIEWS.includes(view)) return;
+    if (view === 'reminders') state.pushBoundMemberIds = null;
     overlayRoot.innerHTML = '';
     document.body.classList.remove('is-locked');
     state.lastFocus = null;
@@ -351,7 +389,7 @@
       const asset = assets.find((a) => a.id === entry.id);
       return asset ? { asset: asset, time: entry.time } : null;
     }).filter(Boolean);
-    // 云端数据没有演示里的固定 id 时，用最近归档兜底。
+    // 云端数据没有固定 id 时，用最近归档兜底。
     if (!accessList.length) {
       accessList = assets.slice(0, 3).map((asset) => ({ asset: asset, time: formatRelative(asset.createdAt) }));
     }
@@ -489,27 +527,6 @@
           '</div>' +
         '</section>';
       }
-    } else {
-      growthFeature = '<section class="section">' +
-        '<div class="growth-feature">' +
-          '<div class="growth-feature-copy">' +
-            '<div class="growth-feature-kicker">' + icon('sprout', 13) + ' GROWTH MOMENTS</div>' +
-            '<h3>小满的成长册，<br>已经写到第 5 年。</h3>' +
-            '<p>第一次自己读完绘本，第一次登台，第一次松开手。照片和视频都在网盘里，这里负责把时刻串起来。</p>' +
-            '<div class="growth-feature-meta"><span>' + icon('image', 12) + ' 612 张照片</span><span>' + icon('video', 12) + ' 24 段视频</span><span>' + icon('sprout', 12) + ' 86 个里程碑</span></div>' +
-            '<div class="growth-feature-actions">' +
-              '<button class="btn btn-primary" type="button" data-view="growth">翻开成长册</button>' +
-              '<button class="text-link" type="button" data-action="add-growth" data-owner="manman">' + icon('plus', 13) + ' 记一个片刻</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="collage" aria-hidden="true">' +
-            '<span class="collage-sticker">' + icon('star', 11) + ' 小满 · 5 岁</span>' +
-            '<div class="collage-photo c1"><img src="' + DATA.images.girl + '" alt="" loading="lazy" onerror="this.remove()"></div>' +
-            '<div class="collage-photo c2"><img src="' + DATA.images.paint + '" alt="" loading="lazy" onerror="this.remove()"></div>' +
-            '<div class="collage-photo c3"><img src="' + DATA.images.birthday + '" alt="" loading="lazy" onerror="this.remove()"></div>' +
-          '</div>' +
-        '</div>' +
-      '</section>';
     }
 
     const accessRows = accessList.map((entry) =>
@@ -618,7 +635,7 @@
           '<div class="rail-card rail-card--family">' +
             '<div class="rail-family"><div class="avatar-group">' +
               members.slice(0, 5).map((m) => '<span class="avatar avatar-sm" style="--a:' + m.soft + ';--c:' + m.color + '">' + esc(m.initial) + '</span>').join('') +
-            '</div><div class="rail-family-meta"><strong>' + esc(familyName) + '</strong>' + members.length + ' 位成员共同维护</div>' +
+            '</div><div class="rail-family-meta"><strong>' + esc(familyName) + '</strong>' + householdMembers().length + ' 位家人共同维护</div>' +
             (canManage
               ? '<button class="icon-btn" type="button" style="width:29px;height:29px;border-radius:9px" data-action="add-member" aria-label="添加成员">' + icon('plus', 14) + '</button>'
               : (cloudReady ? '' : '<button class="icon-btn" type="button" style="width:29px;height:29px;border-radius:9px" data-action="invite" aria-label="邀请成员">' + icon('plus', 14) + '</button>')) +
@@ -643,11 +660,12 @@
       media = '<span class="media-fallback">' + esc(cat.glyph) + '</span>' +
         '<img src="' + esc(asset.thumb) + '" alt="" loading="lazy" onerror="this.remove()">';
     } else {
-      media = '<div class="asset-doc-preview">' +
-        '<div class="doc-paper-head"><span>JIAXU / ARCHIVE</span><span>' + esc(asset.format || 'FILE') + '</span></div>' +
-        '<span class="doc-glyph-watermark">' + esc(cat.glyph) + '</span>' +
-        '<div class="doc-lines"><i></i><i></i><i></i></div>' +
-        '<span class="doc-seal">' + esc(cat.short.charAt(0)) + '</span>' +
+      media = '<div class="asset-cover type-' + esc(asset.type || 'document') + (asset.encrypted ? ' is-locked' : '') + '">' +
+        '<span class="asset-cover-wash">' + esc(cat.glyph) + '</span>' +
+        '<span class="asset-file">' +
+          '<span class="asset-file-icon">' + icon(type.icon, 22) + '</span>' +
+          '<span class="asset-file-format">' + esc(asset.format || 'FILE') + '</span>' +
+        '</span>' +
       '</div>';
     }
     const footerText = isPhoto
@@ -767,7 +785,7 @@
               '<label class="filter-field"><span class="filter-label">归属人</span>' +
                 '<select class="select-control" data-filter="member" aria-label="按归属人筛选">' +
                   '<option value="all"' + (l.member === 'all' ? ' selected' : '') + '>全部成员</option>' +
-                  members.map((m) => '<option value="' + esc(m.id) + '"' + (l.member === m.id ? ' selected' : '') + '>' + esc(m.name) + ' · ' + esc(m.relation) + '</option>').join('') +
+                  householdMembers().map((m) => '<option value="' + esc(m.id) + '"' + (l.member === m.id ? ' selected' : '') + '>' + esc(m.name) + ' · ' + esc(m.relation) + '</option>').join('') +
                 '</select>' +
               '</label>' +
               '<label class="filter-field"><span class="filter-label">分类</span>' +
@@ -885,6 +903,410 @@
       months: months,
       text: years + ' 岁' + (years < 12 && months > 0 ? ' ' + months + ' 个月' : '')
     };
+  }
+
+  function constellationFor(month, day) {
+    const d = month * 100 + day;
+    if (d >= 120 && d <= 218) return '水瓶座';
+    if (d >= 219 && d <= 320) return '双鱼座';
+    if (d >= 321 && d <= 419) return '白羊座';
+    if (d >= 420 && d <= 520) return '金牛座';
+    if (d >= 521 && d <= 621) return '双子座';
+    if (d >= 622 && d <= 722) return '巨蟹座';
+    if (d >= 723 && d <= 822) return '狮子座';
+    if (d >= 823 && d <= 922) return '处女座';
+    if (d >= 923 && d <= 1023) return '天秤座';
+    if (d >= 1024 && d <= 1122) return '天蝎座';
+    if (d >= 1123 && d <= 1221) return '射手座';
+    return '摩羯座';
+  }
+
+  function growthBirthInfo(member) {
+    if (!member || !member.birthday) return null;
+    const parts = String(member.birthday).split('-').map(Number);
+    if (parts.length !== 3 || !parts[0]) return null;
+    let birth = { year: parts[0], month: parts[1], day: parts[2] };
+    if (member.birthdayCalendar === 'lunar' && window.FVLunar && window.FVLunar.available()) {
+      const iso = window.FVLunar.lunarToSolar(birth.year, birth.month, birth.day, member.birthdayIsLeap);
+      if (iso) {
+        const solar = iso.split('-').map(Number);
+        birth = { year: solar[0], month: solar[1], day: solar[2] };
+      }
+    }
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const born = new Date(birth.year, birth.month - 1, birth.day);
+    const days = Math.max(0, Math.floor((today.getTime() - born.getTime()) / 86400000));
+
+    // 精确到「几年几个月零几天」
+    let years = today.getFullYear() - birth.year;
+    let months = today.getMonth() + 1 - birth.month;
+    let dayPart = today.getDate() - birth.day;
+    if (dayPart < 0) {
+      months -= 1;
+      dayPart += new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+    }
+    if (months < 0) {
+      years -= 1;
+      months += 12;
+    }
+    const ageParts = [];
+    if (years > 0) ageParts.push(years + ' 岁');
+    if (months > 0) ageParts.push(months + ' 个月');
+    let ageText = ageParts.join(' ');
+    if (dayPart > 0 || !ageText) {
+      ageText = ageText ? ageText + '零 ' + dayPart + ' 天' : dayPart + ' 天';
+    }
+
+    let zodiac = '';
+    try {
+      const lib = window.solarLunar && (window.solarLunar.default || window.solarLunar);
+      const lunar = lib && lib.solar2lunar(birth.year, birth.month, birth.day);
+      zodiac = (lunar && lunar.animal) || '';
+    } catch (err) { /* noop */ }
+    const next = window.FVLunar ? window.FVLunar.nextBirthday(member) : null;
+    return {
+      days: days,
+      ageText: ageText,
+      constellation: constellationFor(birth.month, birth.day),
+      zodiac: zodiac,
+      lunarText: memberBirthdayText(member),
+      nextDays: next ? next.daysLeft : null,
+      nextText: next ? next.display : ''
+    };
+  }
+
+  /* ---------- 疫苗与儿保（按广东程序推算，仅作家庭提醒） ---------- */
+
+  // 免疫规划程序按 2025 版（百白破改为 2/4/6/18 月龄 + 6 岁）；
+  // 水痘为非免疫规划疫苗，广东常规建议 12 月龄、4 岁各 1 剂。
+  const VACCINE_PLAN = [
+    { title: '乙肝疫苗', doses: [{ n: 1, m: 0 }, { n: 2, m: 1 }, { n: 3, m: 6 }] },
+    { title: '卡介苗', doses: [{ n: 1, m: 0 }] },
+    { title: '脊灰疫苗', doses: [{ n: 1, m: 2 }, { n: 2, m: 3 }, { n: 3, m: 4 }, { n: 4, m: 48, note: '4 岁加强（口服）' }] },
+    { title: '百白破疫苗', doses: [{ n: 1, m: 2 }, { n: 2, m: 4 }, { n: 3, m: 6 }, { n: 4, m: 18 }, { n: 5, m: 72, note: '6 岁加强' }] },
+    { title: '麻腮风疫苗', doses: [{ n: 1, m: 8 }, { n: 2, m: 18 }] },
+    { title: '乙脑减毒疫苗', doses: [{ n: 1, m: 8 }, { n: 2, m: 24 }] },
+    { title: 'A群流脑疫苗', doses: [{ n: 1, m: 6 }, { n: 2, m: 9 }] },
+    { title: 'A+C群流脑疫苗', doses: [{ n: 1, m: 36 }, { n: 2, m: 72 }] },
+    { title: '甲肝减毒疫苗', doses: [{ n: 1, m: 18 }] },
+    { title: '水痘疫苗', optional: true, doses: [{ n: 1, m: 12 }, { n: 2, m: 48, note: '广东建议 4 岁第 2 剂（自费）' }] }
+  ];
+
+  // 广东 0–6 岁儿童健康管理（儿保）时间表。
+  const CHECKUP_PLAN = [
+    { m: 1, label: '满月体检' },
+    { m: 3, label: '3 月龄体检' },
+    { m: 6, label: '6 月龄体检', items: '血常规 · 眼保健' },
+    { m: 8, label: '8 月龄体检' },
+    { m: 12, label: '12 月龄体检', items: '视力筛查' },
+    { m: 18, label: '18 月龄体检', items: '血常规 · 视力筛查 · 孤独症初筛' },
+    { m: 24, label: '2 岁体检', items: '视力筛查 · 孤独症初筛' },
+    { m: 30, label: '2 岁半体检', items: '血常规 · 视力筛查 · 孤独症初筛' },
+    { m: 36, label: '3 岁体检', items: '视力筛查' },
+    { m: 48, label: '4 岁体检', items: '视力筛查' },
+    { m: 60, label: '5 岁体检', items: '视力筛查' },
+    { m: 72, label: '6 岁体检', items: '视力筛查' }
+  ];
+
+  // 接种证上的疫苗名称会带厂家工艺（如「脊灰灭活疫苗(Sabin株)」），
+  // 推算剂次时按疫苗类别归一化，显示仍保留官方全名。
+  function vaccineKey(title) {
+    const text = String(title || '').replace(/\s+/g, '');
+    if (/乙肝/.test(text)) return '乙肝疫苗';
+    if (/卡介苗/.test(text)) return '卡介苗';
+    if (/脊灰/.test(text)) return '脊灰疫苗';
+    if (/百白破/.test(text)) return '百白破疫苗';
+    if (/麻腮风/.test(text)) return '麻腮风疫苗';
+    if (/乙脑/.test(text)) return '乙脑减毒疫苗';
+    if (/流脑/.test(text)) return /A\+C|A群C群|AC群/.test(text) ? 'A+C群流脑疫苗' : 'A群流脑疫苗';
+    if (/甲肝/.test(text)) return '甲肝减毒疫苗';
+    if (/水痘/.test(text)) return '水痘疫苗';
+    if (/EV71/i.test(text)) return 'EV71疫苗';
+    if (/肺炎/.test(text)) return '13价肺炎疫苗';
+    if (/Hib/i.test(text)) return 'Hib疫苗';
+    if (/流感/.test(text)) return '流感疫苗';
+    return text;
+  }
+
+  function solarBirthDate(member) {
+    if (!member || !member.birthday) return null;
+    const parts = String(member.birthday).split('-').map(Number);
+    if (parts.length !== 3 || !parts[0]) return null;
+    let y = parts[0];
+    let m = parts[1];
+    let d = parts[2];
+    if (member.birthdayCalendar === 'lunar' && window.FVLunar && window.FVLunar.available()) {
+      const iso = window.FVLunar.lunarToSolar(y, m, d, member.birthdayIsLeap);
+      if (iso) {
+        const solar = iso.split('-').map(Number);
+        y = solar[0]; m = solar[1]; d = solar[2];
+      }
+    }
+    return new Date(y, m - 1, d);
+  }
+
+  function isoFromDate(date) {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return date.getFullYear() + '-' + month + '-' + day;
+  }
+
+  function healthRelative(iso) {
+    const diff = daysUntil(iso);
+    if (diff === null) return '';
+    if (diff === 0) return '今天';
+    if (diff > 0) return '还有 ' + diff + ' 天';
+    return '已过 ' + Math.abs(diff) + ' 天';
+  }
+
+  function computeHealthPlan(member, records) {
+    const birth = solarBirthDate(member);
+    if (!birth) return null;
+    const list = records || [];
+    const vaccineByKey = {};
+    const checkupByTitle = {};
+    list.forEach(function (r) {
+      if (!r || !r.title) return;
+      if (r.kind === 'checkup') {
+        checkupByTitle[r.title] = r;
+      } else {
+        vaccineByKey[vaccineKey(r.title) + '#' + (r.dose || 1)] = r;
+      }
+    });
+
+    const shots = [];
+    VACCINE_PLAN.forEach(function (group) {
+      group.doses.forEach(function (dose) {
+        const record = vaccineByKey[group.title + '#' + dose.n] || null;
+        shots.push({
+          title: group.title,
+          dose: dose.n,
+          optional: !!group.optional,
+          note: dose.note || '',
+          dueOn: isoFromDate(addMonthsClamped(birth, dose.m)),
+          record: record
+        });
+      });
+    });
+
+    // 流感按流行季（10 月—次年 3 月）每年接种。
+    const now = new Date();
+    const month = now.getMonth() + 1;
+    const seasonYear = month >= 10 ? now.getFullYear() : (month <= 3 ? now.getFullYear() - 1 : now.getFullYear());
+    const seasonStart = isoFromDate(new Date(seasonYear, 9, 1));
+    const fluRecord = list.find(function (r) {
+      return r.kind === 'vaccine' && r.title === '流感疫苗' && r.givenOn >= seasonStart;
+    }) || null;
+    shots.push({
+      title: '流感疫苗',
+      dose: null,
+      optional: true,
+      note: '每年流感季接种；6 月龄–8 岁首次接种需 2 剂，间隔 4 周（自费）',
+      dueOn: seasonStart,
+      record: fluRecord
+    });
+
+    const pendingShots = shots
+      .filter(function (s) { return !s.record; })
+      .sort(function (a, b) { return a.dueOn.localeCompare(b.dueOn); });
+
+    const checkups = CHECKUP_PLAN.map(function (item) {
+      const record = checkupByTitle[item.label] || null;
+      return {
+        title: item.label,
+        items: item.items || '',
+        dueOn: isoFromDate(addMonthsClamped(birth, item.m)),
+        record: record
+      };
+    });
+
+    const pendingCheckups = checkups
+      .filter(function (c) { return !c.record; })
+      .sort(function (a, b) { return a.dueOn.localeCompare(b.dueOn); });
+
+    return {
+      shots: shots,
+      pendingShots: pendingShots,
+      checkups: checkups,
+      pendingCheckups: pendingCheckups,
+      nextRequiredShot: pendingShots.find(function (s) { return !s.optional; }) || null,
+      nextOptionalShot: pendingShots.find(function (s) { return s.optional; }) || null,
+      // 取最近一条未记录的体检；已到期但没做的会直接排在最前面。
+      nextCheckup: pendingCheckups[0] || null,
+      recorded: list.slice().sort(function (a, b) { return String(b.givenOn).localeCompare(String(a.givenOn)); })
+    };
+  }
+
+  function pendingShotHTML(shot, memberId) {
+    const diff = daysUntil(shot.dueOn);
+    const stateKey = diff < 0 ? 'late' : diff === 0 ? 'today' : 'plan';
+    return '<li class="health-item is-' + stateKey + '">' +
+      '<span class="health-item-main">' +
+        '<strong>' + esc(shot.title) + (shot.dose ? ' <small>第 ' + shot.dose + ' 剂</small>' : '') +
+          (shot.optional ? ' <span class="health-chip is-soft">自费</span>' : '') + '</strong>' +
+        (shot.note ? '<span class="health-item-note">' + esc(shot.note) + '</span>' : '') +
+      '</span>' +
+      '<span class="health-item-meta"><strong>' + esc(formatDate(shot.dueOn)) + '</strong><small>' + esc(shot.title === '流感疫苗' && diff < 0 ? '本季可接种' : healthRelative(shot.dueOn)) + '</small></span>' +
+      '<button class="health-check" type="button" data-action="health-record" data-kind="vaccine" data-title="' + esc(shot.title) + '" data-dose="' + (shot.dose || '') + '" data-owner="' + esc(memberId) + '" data-date="' + esc(shot.dueOn) + '">记录</button>' +
+    '</li>';
+  }
+
+  function checkupRowHTML(item, memberId) {
+    const isRecord = !!item.record;
+    const diff = daysUntil(item.dueOn);
+    const stateKey = isRecord ? 'done' : diff < 0 ? 'late' : diff === 0 ? 'today' : 'plan';
+    return '<li class="health-item is-' + stateKey + '">' +
+      '<span class="health-item-main"><strong>' + esc(item.title) + '</strong>' +
+        (item.items ? '<span class="health-item-note">' + esc(item.items) + '</span>' : '') +
+      '</span>' +
+      '<span class="health-item-meta"><strong>' + esc(formatDate(isRecord ? item.record.givenOn : item.dueOn)) + '</strong><small>' + (isRecord ? '已记录' : healthRelative(item.dueOn)) + '</small></span>' +
+      (isRecord
+        ? '<button class="health-check is-done" type="button" data-action="health-edit" data-id="' + esc(item.record.id) + '">查看</button>'
+        : '<button class="health-check" type="button" data-action="health-record" data-kind="checkup" data-title="' + esc(item.title) + '" data-owner="' + esc(memberId) + '" data-date="' + esc(item.dueOn) + '">' + (diff < 0 ? '补录' : '记录') + '</button>') +
+    '</li>';
+  }
+
+  function archiveRowHTML(record) {
+    const label = record.title + (record.dose ? ' 第 ' + record.dose + ' 剂' : '');
+    return '<button class="health-archive-row" type="button" data-action="health-edit" data-id="' + esc(record.id) + '">' +
+      '<span class="health-archive-date">' + esc(formatDate(record.givenOn)) + '</span>' +
+      '<span class="health-archive-main"><strong>' + esc(label) + '</strong>' + (record.note ? '<small>' + esc(record.note) + '</small>' : '') + '</span>' +
+      '<span class="health-archive-kind">' + (record.kind === 'checkup' ? '体检' : '疫苗') + '</span>' +
+    '</button>';
+  }
+
+  function healthHighlight(label, title, sub, accent) {
+    return '<div class="health-highlight' + (accent ? ' is-accent' : '') + '">' +
+      '<small>' + esc(label) + '</small>' +
+      '<strong>' + esc(title || '暂无') + '</strong>' +
+      '<span>' + esc(sub || '') + '</span>' +
+    '</div>';
+  }
+
+  function renderHealthSection(child, member) {
+    // 没有真实孩子资料时不展示疫苗推算，避免整页显示成“到期未接种”。
+    if (child.demo) return '';
+    const records = healthEvents.filter(function (r) { return r.memberId === child.memberId; });
+    const plan = computeHealthPlan(member, records);
+    const head = '<div class="section-head">' +
+        '<div class="section-title-wrap">' +
+          '<div class="section-eyebrow">HEALTH &amp; VACCINES</div>' +
+          '<h2 class="section-title">疫苗与儿保 <span class="section-count">按广东程序推算</span></h2>' +
+        '</div>' +
+      '</div>';
+
+    if (!plan) {
+      return '<section class="growth-health">' + head +
+        '<div class="health-empty">给' + esc(child.name) + '设置生日后，这里会按广东儿童免疫程序自动推算下一针和儿保体检时间。</div>' +
+      '</section>';
+    }
+
+    const nextShot = plan.nextRequiredShot;
+    const nextOptional = plan.nextOptionalShot;
+    const nextCheck = plan.nextCheckup;
+    const shotTitle = nextShot
+      ? nextShot.title + (nextShot.dose ? ' 第 ' + nextShot.dose + ' 剂' : '')
+      : '近期没有待接种的免疫规划疫苗';
+    const shotSub = nextShot ? formatDate(nextShot.dueOn) + ' · ' + healthRelative(nextShot.dueOn) : '';
+    const optionalTitle = nextOptional
+      ? nextOptional.title + (nextOptional.dose ? ' 第 ' + nextOptional.dose + ' 剂' : '')
+      : '暂无';
+    const optionalSub = nextOptional
+      ? (nextOptional.title === '流感疫苗'
+        ? formatDate(nextOptional.dueOn) + ' 起 · 本季可接种'
+        : formatDate(nextOptional.dueOn) + ' · ' + healthRelative(nextOptional.dueOn))
+      : '';
+    const checkTitle = nextCheck ? nextCheck.title : '暂无';
+    const checkSub = nextCheck ? formatDate(nextCheck.record ? nextCheck.record.givenOn : nextCheck.dueOn) + ' · ' + (nextCheck.record ? '已记录' : healthRelative(nextCheck.dueOn)) : '';
+
+    const pendingShotsHTML = plan.pendingShots.length
+      ? plan.pendingShots.map(function (s) { return pendingShotHTML(s, child.memberId); }).join('')
+      : '<li class="health-empty-row">免疫规划疫苗都按程序完成了。</li>';
+    const checkupsHTML = plan.checkups.map(function (c) { return checkupRowHTML(c, child.memberId); }).join('');
+    const archiveHTML = plan.recorded.length
+      ? plan.recorded.map(archiveRowHTML).join('')
+      : '<div class="health-archive-empty">还没有接种记录。若已在 SQL Editor 执行 supabase/seed-child-health.sql，请刷新页面；也可以逐条点「记录」补录。</div>';
+
+    return '<section class="growth-health">' +
+      head +
+      '<div class="health-highlights">' +
+        healthHighlight('下一针 · 免疫规划', shotTitle, shotSub, nextShot && daysUntil(nextShot.dueOn) <= 0) +
+        healthHighlight('建议接种 · 自费', optionalTitle, optionalSub, nextOptional && daysUntil(nextOptional.dueOn) <= 0) +
+        healthHighlight('下一次儿保', checkTitle, checkSub, nextCheck && !nextCheck.record && daysUntil(nextCheck.dueOn) <= 0) +
+      '</div>' +
+      '<div class="health-grid">' +
+        '<div class="health-panel">' +
+          '<div class="health-panel-head"><strong>待接种</strong><span>' + plan.pendingShots.length + ' 项</span></div>' +
+          '<ul class="health-list is-scroll">' + pendingShotsHTML + '</ul>' +
+        '</div>' +
+        '<div class="health-panel">' +
+          '<div class="health-panel-head"><strong>儿保体检</strong><span>0–6 岁</span></div>' +
+          '<ul class="health-list is-scroll">' + checkupsHTML + '</ul>' +
+        '</div>' +
+      '</div>' +
+      '<details class="health-archive">' +
+        '<summary><span>疫苗 / 体检档案 · ' + plan.recorded.length + ' 条</span><span class="health-archive-hint">点开查看或修改</span></summary>' +
+        '<div class="health-archive-list">' + archiveHTML + '</div>' +
+      '</details>' +
+      '<p class="health-disclaimer">' + icon('info', 11) + ' 按国家免疫规划（2025 版）和广东省 0–6 岁儿童健康管理时间推算，仅作家庭提醒；补种时间请以接种门诊和儿保医生的安排为准。</p>' +
+    '</section>';
+  }
+
+  // 儿童 BMI 参考区间（按整岁取近似值，参考 WHO 2007 生长参考；
+  // 只用于家庭内部的日常提示，不作为医疗判断）。
+  const CHILD_BMI_RANGES = {
+    2: [13.7, 18.8], 3: [13.2, 18.4], 4: [13.3, 18.3], 5: [12.9, 16.8],
+    6: [12.9, 17.0], 7: [13.0, 17.3], 8: [13.2, 17.6], 9: [13.4, 18.1],
+    10: [13.6, 19.1], 11: [13.9, 19.8], 12: [14.3, 20.4], 13: [14.7, 21.1],
+    14: [15.1, 21.8], 15: [15.6, 22.5], 16: [16.0, 23.2], 17: [16.3, 23.8]
+  };
+
+  function growthBmiInfo(child) {
+    const height = parseFloat(child && child.stats && child.stats.height);
+    const weight = parseFloat(child && child.stats && child.stats.weight);
+    if (!(height > 0) || !(weight > 0)) return null;
+    const bmi = weight / Math.pow(height / 100, 2);
+    const age = child.ageNumber;
+
+    if (age == null) {
+      return { bmi: bmi, status: '', statusKey: '', rangeText: '补充生日后可按年龄判断' };
+    }
+    if (age < 2) {
+      return { bmi: bmi, status: '', statusKey: '', rangeText: '2 岁以下请参考儿保生长曲线' };
+    }
+    if (age < 18) {
+      const range = CHILD_BMI_RANGES[Math.min(17, Math.floor(age))];
+      if (!range) return { bmi: bmi, status: '', statusKey: '', rangeText: '按年龄参考生长曲线' };
+      const status = bmi < range[0] ? '偏瘦' : (bmi > range[1] ? '超重' : '正常');
+      return {
+        bmi: bmi,
+        status: status,
+        statusKey: bmi < range[0] ? 'low' : (bmi > range[1] ? 'high' : 'ok'),
+        rangeText: '按 ' + Math.floor(age) + ' 岁参考 ' + range[0] + '–' + range[1] + '（儿童估算）'
+      };
+    }
+
+    let status = '正常';
+    let statusKey = 'ok';
+    if (bmi < 18.5) { status = '偏瘦'; statusKey = 'low'; }
+    else if (bmi >= 28) { status = '肥胖'; statusKey = 'high'; }
+    else if (bmi >= 24) { status = '超重'; statusKey = 'high'; }
+    return { bmi: bmi, status: status, statusKey: statusKey, rangeText: '参考 18.5–23.9' };
+  }
+
+  function growthBmiHTML(child) {
+    const info = growthBmiInfo(child);
+    if (!info) return '';
+    const value = (Math.round(info.bmi * 10) / 10).toFixed(1);
+    return '<div class="bmi-block">' +
+      '<div class="bmi-head"><span>BMI</span><strong class="bmi-value">' + value + '</strong>' +
+        (info.status
+          ? '<span class="bmi-status is-' + info.statusKey + '">' + esc(info.status) + '</span>'
+          : '') +
+      '</div>' +
+      '<small class="bmi-hint">' + esc(info.rangeText) + '</small>' +
+    '</div>';
   }
 
   /* ---------- 成长照片 · 本地图库（IndexedDB） ---------- */
@@ -1213,6 +1635,7 @@
         else if (act === 'next') stepLightbox(1);
         else if (act === 'play') toggleLightboxPlayback();
         else if (act === 'del') deleteLightboxPhoto();
+        else if (act === 'download') downloadLightboxPhoto();
       });
       el.addEventListener('touchstart', function (event) {
         if (!event.touches || !event.touches.length) return;
@@ -1259,6 +1682,21 @@
     paintLightbox();
   }
 
+  function downloadLightboxPhoto() {
+    if (!state.lightbox) return;
+    const photo = state.lightbox.list[state.lightbox.index];
+    if (!photo) return;
+    if (photo.cloud && photo.asset && window.FVCloud && window.FVCloud.isReady()) {
+      window.FVCloud.downloadPlainAsset(photo.asset).catch(function (err) {
+        showToast(cloudError(err), 'error');
+      });
+      return;
+    }
+    const src = photoSrc(photo);
+    if (!src) return;
+    downloadImageSrc(src, photo.name || '照片', state.lightbox.index);
+  }
+
   function deleteLightboxPhoto() {
     if (!state.lightbox) return;
     const photo = state.lightbox.list[state.lightbox.index];
@@ -1282,6 +1720,7 @@
         '<span class="fv-lb-meta">' + esc(date) + ' <em>·</em> ' + (lb.index + 1) + ' / ' + lb.list.length + '</span>' +
         '<span class="fv-lb-tools">' +
           (canNavigate ? '<button class="fv-lb-btn is-play" type="button" data-lb="play">' + (lb.playing ? '暂停' : '播放') + '</button>' : '') +
+          '<button class="fv-lb-btn" type="button" data-lb="download">下载</button>' +
           '<button class="fv-lb-btn" type="button" data-lb="del">删除</button>' +
           '<button class="fv-lb-btn is-close" type="button" data-lb="close" aria-label="关闭">' + icon('close', 18) + '</button>' +
         '</span>' +
@@ -1346,7 +1785,9 @@
         return {
           memberId: id, name: g.name, age: g.age, ageNumber: parseInt(g.age, 10) || 0,
           hero: g.hero, cover: g.cover, intro: g.intro, stats: g.stats,
-          milestones: g.milestones, member: member, demo: true
+          milestones: g.milestones, member: member, demo: true,
+          measures: [],
+          birthInfo: growthBirthInfo(member)
         };
       });
     }
@@ -1364,6 +1805,12 @@
       );
       const ageInfo = memberAgeInfo(m);
       const latestPhoto = sorted.find((a) => a.type === 'photo' && a.thumb) || null;
+      const measures = growthRecords
+        .filter((r) => r.memberId === m.id)
+        .sort((a, b) => String(a.recordedOn).localeCompare(String(b.recordedOn)));
+      // 身高、体重可能不是每次都一起记录，分别取各自最近一次非空值。
+      const latestHeight = measures.slice().reverse().find((r) => r.height != null) || null;
+      const latestWeight = measures.slice().reverse().find((r) => r.weight != null) || null;
       return {
         memberId: m.id,
         name: m.name,
@@ -1378,9 +1825,10 @@
           records: owned.length,
           photos: owned.filter((a) => a.type === 'photo').length,
           videos: owned.filter((a) => a.type === 'video').length,
-          height: '—',
-          weight: '—'
+          height: latestHeight ? String(latestHeight.height) : '—',
+          weight: latestWeight ? String(latestWeight.weight) : '—'
         },
+        measures: measures,
         milestones: sorted.map((a) => ({
           id: a.id,
           date: a.eventDate || a.createdAt,
@@ -1395,7 +1843,8 @@
           assetId: a.id
         })),
         member: m,
-        demo: false
+        demo: false,
+        birthInfo: growthBirthInfo(m)
       };
     });
   }
@@ -1536,14 +1985,68 @@
             '</div>') +
       '</section>';
 
+    const birth = child.birthInfo;
+    const birthHTML = birth
+      ? '<div class="growth-birth">' +
+          '<span class="growth-birth-chip">' + icon('calendar', 12) + ' 出生 ' + birth.days + ' 天 · ' + esc(birth.ageText) + '</span>' +
+          (birth.constellation ? '<span class="growth-birth-chip">' + icon('star', 12) + ' ' + esc(birth.constellation) + '</span>' : '') +
+          (birth.zodiac ? '<span class="growth-birth-chip">' + icon('sprout', 12) + ' 属' + esc(birth.zodiac) + '</span>' : '') +
+          (birth.lunarText ? '<span class="growth-birth-chip">' + icon('clock', 12) + ' ' + esc(birth.lunarText) + '</span>' : '') +
+          (birth.nextDays !== null
+            ? '<span class="growth-birth-chip is-accent">' + icon('heart', 12) + ' 下次生日 ' + (birth.nextDays === 0 ? '今天' : birth.nextDays + ' 天') + '</span>'
+            : '') +
+        '</div>'
+      : '';
+
+    const measures = (child.measures || []).slice()
+      .sort((a, b) => String(a.recordedOn).localeCompare(String(b.recordedOn)));
+    const num = (v) => (v == null ? '' : String(Math.round(Number(v) * 10) / 10));
+    const deltaTag = (value, unit) => {
+      if (value == null || Math.abs(value) < 0.01) return '';
+      return '<span class="measure-delta ' + (value > 0 ? 'is-up' : 'is-down') + '">' +
+        (value > 0 ? '+' : '') + num(value) + ' ' + unit + '</span>';
+    };
+    const measureRows = measures.map((rec, index) => {
+      const prevHeight = measures.slice(0, index).reverse()
+        .find((p) => p.height != null) || null;
+      const prevWeight = measures.slice(0, index).reverse()
+        .find((p) => p.weight != null) || null;
+      const dh = prevHeight && rec.height != null ? rec.height - prevHeight.height : null;
+      const dw = prevWeight && rec.weight != null ? rec.weight - prevWeight.weight : null;
+      return '<button class="measure-row" type="button"' +
+        (cloudReady ? ' data-action="edit-measure" data-id="' + esc(rec.id) + '"' : '') + '>' +
+        '<span class="measure-date"><strong>' + esc(formatShort(rec.recordedOn)) + '</strong><small>' + esc(formatDate(rec.recordedOn)) + '</small></span>' +
+        '<span class="measure-values">' +
+          (rec.height != null ? '<span class="measure-value"><strong>' + num(rec.height) + '</strong><small>cm</small>' + deltaTag(dh, 'cm') + '</span>' : '') +
+          (rec.weight != null ? '<span class="measure-value"><strong>' + num(rec.weight) + '</strong><small>kg</small>' + deltaTag(dw, 'kg') + '</span>' : '') +
+          (rec.note ? '<span class="measure-note">' + esc(rec.note) + '</span>' : '') +
+        '</span>' +
+        '<span class="measure-chevron">' + icon('chevron-right', 13) + '</span>' +
+      '</button>';
+    }).reverse().join('');
+
+    const measureSection = '<section class="growth-measure">' +
+      '<div class="section-head">' +
+        '<div class="section-title-wrap"><div class="section-eyebrow">MEASUREMENTS</div><h2 class="section-title">身高体重 <span class="section-count">' + measures.length + ' 次</span></h2></div>' +
+        (cloudReady
+          ? '<button class="btn btn-primary btn-sm" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">' + icon('plus', 14) + '记录一次</button>'
+          : '') +
+      '</div>' +
+      (measures.length
+        ? '<div class="measure-timeline">' + measureRows + '</div>'
+        : '<div class="measure-empty">还没有身高体重记录。' + (cloudReady ? '点「记录一次」开始记录。' : '登录后可以记录。') + '</div>') +
+    '</section>';
+
     const heightText = child.stats.height && child.stats.height !== '—' ? esc(child.stats.height) + '<small>cm</small>' : '—';
     const weightText = child.stats.weight && child.stats.weight !== '—' ? esc(child.stats.weight) + '<small>kg</small>' : '—';
     const heightWidth = child.stats.height === '—' ? '0%' : (child.demo ? (child.memberId === 'manman' ? '88%' : '62%') : Math.min(100, Math.max(8, parseFloat(child.stats.height) || 0)) + '%');
     const weightWidth = child.stats.weight === '—' ? '0%' : (child.demo ? (child.memberId === 'manman' ? '76%' : '53%') : Math.min(100, Math.max(8, (parseFloat(child.stats.weight) || 0) * 4)) + '%');
+    const bmiHTML = growthBmiHTML(child);
     const measureNote = child.demo
       ? '下次体检建议在 2027 年 3 月。生长曲线记录在「' + child.name + '身高体重记录」中。'
-      : (member.birthday ? '生日：' + memberBirthdayText(member) + '。身高体重可以随资料一起归档。' : '在成员编辑里补充生日后，这里会显示年龄。');
+      : (member.birthday ? '生日：' + memberBirthdayText(member) + '。点「记录」添加每次测量的身高体重。' : '在成员编辑里补充生日后，这里会显示年龄。');
 
+    const healthSection = renderHealthSection(child, member);
     const albumStyle = child.cover ? '' : ' style="background:linear-gradient(135deg,' + member.color + ',' + member.soft + ')"';
     const albumImg = child.cover ? '<img src="' + esc(child.cover) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
     const albumButton = child.demo
@@ -1578,6 +2081,7 @@
           '<div class="growth-kicker">' + icon('sprout', 13) + ' LITTLE MOMENTS, BIG YEARS</div>' +
           '<h1>' + esc(child.name) + '的成长册，<br><em>' + (yearNumber ? '第 ' + yearNumber + ' 年' : '正在长大') + '</em>，还在继续。</h1>' +
           '<p class="growth-intro">' + esc(child.intro) + '</p>' +
+          birthHTML +
           '<div class="growth-stats">' +
             '<div class="growth-stat"><strong>' + child.stats.records + '</strong><span>条成长记录</span></div>' +
             '<div class="growth-stat"><strong>' + photoStat + '</strong><span>张照片</span></div>' +
@@ -1597,6 +2101,7 @@
         heroMedia +
       '</section>' +
       photoWall +
+      healthSection +
       '<div class="growth-layout">' +
         '<div class="growth-main">' +
           '<div class="timeline-head"><div><h2>成长里程碑</h2><p>按时间倒序 · 来自孩子名下的照片、视频与教育成长资料</p></div>' + timelineMore + '</div>' +
@@ -1604,11 +2109,17 @@
         '</div>' +
         '<aside class="growth-side" aria-label="成长数据">' +
           '<div class="growth-side-card">' +
-            '<div class="growth-side-title"><strong>成长数据</strong><small>' + (member.birthday ? '生日已设置' : '最近测量') + '</small></div>' +
+            '<div class="growth-side-title"><strong>成长数据</strong>' +
+              (cloudReady
+                ? '<button class="text-mini" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">记录</button>'
+                : '<small>' + (member.birthday ? '生日已设置' : '最近测量') + '</small>') +
+            '</div>' +
             '<div class="measure-row"><div class="measure-head"><span>身高</span><strong>' + heightText + '</strong></div><div class="measure-track"><span style="width:' + heightWidth + '"></span></div></div>' +
             '<div class="measure-row"><div class="measure-head"><span>体重</span><strong>' + weightText + '</strong></div><div class="measure-track amber"><span style="width:' + weightWidth + '"></span></div></div>' +
+            bmiHTML +
             '<div class="measure-note">' + esc(measureNote) + '</div>' +
           '</div>' +
+          measureSection +
           '<div class="growth-side-card">' +
             '<div class="growth-side-title"><strong>最近视频</strong>' + (child.demo ? '<button class="text-mini" type="button" data-action="demo-link" data-context="成长视频">全部</button>' : '') + '</div>' +
             '<div>' + (videosHTML || '<div class="growth-side-empty">还没有视频资料</div>') + '</div>' +
@@ -1633,21 +2144,40 @@
     const adminCount = realMembers.filter((m) => m.role === 'owner' || m.role === 'admin').length;
     const memberCards = realMembers.map((m) => {
       const count = countByMember(m.id);
+      const info = growthBirthInfo(m);
+      const birthMeta = info
+        ? '<div class="member-birth-meta">' +
+            (info.constellation ? '<span>' + esc(info.constellation) + '</span>' : '') +
+            (info.ageText ? '<span>' + esc(info.ageText) + '</span>' : '') +
+            (info.nextDays !== null
+              ? '<span class="is-accent">' + (info.nextDays === 0 ? '今天生日' : '距生日 ' + info.nextDays + ' 天') + '</span>'
+              : '') +
+          '</div>'
+        : '';
       return '<article class="member-card" style="--member-color:' + m.color + '">' +
         '<div class="member-card-top">' +
           '<span class="avatar avatar-xl" style="--a:' + m.soft + ';--c:' + m.color + '">' + esc(m.initial) + '</span>' +
           '<span class="member-card-tools">' +
-            '<span class="member-role-badge">' + esc(ROLE[m.role]) + '</span>' +
-            (canManage && cloudReady && !m.linkedUserId
-              ? '<button class="member-edit-btn" type="button" data-action="invite-member" data-member-id="' + esc(m.id) + '" aria-label="邀请 ' + esc(m.name) + '" title="生成邀请链接">' + icon('link', 12) + '</button>'
+            '<span class="member-role-badge">' + esc(m.inHousehold === false ? '亲人' : ROLE[m.role]) + '</span>' +
+            (canManage && cloudReady && !m.linkedUserId && m.inHousehold !== false
+              ? '<button class="member-edit-btn" type="button" data-action="create-member-account" data-member-id="' + esc(m.id) + '" aria-label="为 ' + esc(m.name) + ' 创建登录账号" title="创建登录账号">' + icon('key', 12) + '</button>' +
+                '<button class="member-edit-btn" type="button" data-action="invite-member" data-member-id="' + esc(m.id) + '" aria-label="邀请 ' + esc(m.name) + '" title="已有账号时生成邀请链接">' + icon('link', 12) + '</button>'
               : '') +
             (canManage ? '<button class="member-edit-btn" type="button" data-action="edit-member" data-member-id="' + esc(m.id) + '" aria-label="编辑 ' + esc(m.name) + '">' + icon('edit', 12) + '</button>' : '') +
+            (canManage && cloudReady && m.linkedUserId && m.role !== 'owner' &&
+              m.id !== (DATA.currentUser && DATA.currentUser.memberId) &&
+              !((DATA.currentUser && DATA.currentUser.roleKey) === 'admin' && m.role === 'admin')
+              ? '<button class="member-edit-btn" type="button" data-action="manage-role" data-member-id="' + esc(m.id) + '" aria-label="设置 ' + esc(m.name) + ' 的角色">' + icon('shield', 12) + '</button>'
+              : '') +
           '</span>' +
         '</div>' +
         '<div class="member-name">' + esc(m.name) + '</div>' +
         '<div class="member-relation">' + esc(m.relation) + (m.birthday ? ' · ' + esc(memberBirthdayText(m)) : '') + '</div>' +
-        '<div class="member-stats"><span class="member-stat"><strong>' + count + '</strong><span>份资料</span></span><span class="member-stat"><strong>' + m.storage + '<span style="font-size:8px"> MB</span></strong><span>存储占用</span></span></div>' +
-        '<div class="member-foot"><span><i class="member-status-dot"></i>已加入</span><span>' + esc(m.joined) + '</span></div>' +
+        birthMeta +
+        (m.inHousehold === false
+          ? '<div class="member-relative-note">' + icon('bell', 11) + ' 仅用于生日提醒</div>'
+          : '<div class="member-stats"><span class="member-stat"><strong>' + count + '</strong><span>份资料</span></span><span class="member-stat"><strong>' + m.storage + '<span style="font-size:8px"> MB</span></strong><span>存储占用</span></span></div>') +
+        '<div class="member-foot"><span><i class="member-status-dot"></i>' + (m.inHousehold === false ? '亲人' : '已加入') + '</span><span>' + esc(m.joined) + '</span></div>' +
       '</article>';
     }).join('');
 
@@ -1655,19 +2185,19 @@
       { key: 'memberAdd', icon: 'upload-cloud', title: '成员可添加资料', desc: '家庭成员可上传文件、添加网盘链接' },
       { key: 'privateLinks', icon: 'link', title: '网盘链接仅成员可见', desc: '索引与提取码不公开，不参与搜索引擎收录' },
       { key: 'expiryReminder', icon: 'bell', title: '到期前 30 天提醒', desc: '证件、保单与合同到期时通知管理员' },
-      { key: 'deviceVerify', icon: 'shield', title: '新设备登录验证', desc: '陌生设备需邮箱验证码确认后才能访问' }
+      { key: 'deviceVerify', icon: 'shield', title: '新设备登录验证', desc: '预留能力：后续接陌生设备校验，当前不生效' }
     ];
 
     const settingRows = settings.map((s) =>
       '<div class="setting-row">' +
         '<span class="setting-icon">' + icon(s.icon, 15) + '</span>' +
         '<span class="setting-copy"><strong>' + esc(s.title) + '</strong><small>' + esc(s.desc) + '</small></span>' +
-        '<button class="toggle ' + (state.familyToggles[s.key] ? 'is-on' : '') + '" type="button" role="switch" aria-checked="' + (state.familyToggles[s.key] ? 'true' : 'false') + '" data-action="toggle-setting" data-setting="' + esc(s.key) + '" aria-label="' + esc(s.title) + '"></button>' +
+        '<button class="toggle ' + (state.familyToggles[s.key] ? 'is-on' : '') + '" type="button" role="switch" aria-checked="' + (state.familyToggles[s.key] ? 'true' : 'false') + '" data-action="toggle-setting" data-setting="' + esc(s.key) + '" aria-label="' + esc(s.title) + '"' + (canManage ? '' : ' disabled') + '></button>' +
       '</div>'
     ).join('');
 
-    const maxStorage = members.reduce((max, m) => Math.max(max, Number(m.storage) || 0), 1);
-    const storageRows = members.map((m) =>
+    const maxStorage = householdMembers().reduce((max, m) => Math.max(max, Number(m.storage) || 0), 1);
+    const storageRows = householdMembers().map((m) =>
       '<div class="member-storage-row" style="--member-color:' + m.color + '">' +
         '<span class="avatar" style="--a:' + m.soft + ';--c:' + m.color + '">' + esc(m.initial) + '</span>' +
         '<span class="member-storage-main"><span class="member-storage-head"><strong>' + esc(m.name) + '</strong><span>' + m.storage + ' MB</span></span><span class="member-storage-track"><i style="width:' + Math.round((m.storage / maxStorage) * 100) + '%"></i></span></span>' +
@@ -1682,12 +2212,7 @@
           time: formatRelative(a.createdAt)
         }))
         : [{ icon: 'note', text: '还没有归档动态', time: '等待第一份资料' }])
-      : [
-        { icon: 'eye', text: '林序查看了「结婚证 · 原件扫描」', time: '10 分钟前' },
-        { icon: 'plus', text: '周屿新增了「大理亲子旅行 · 2026 夏」', time: '昨天 20:41' },
-        { icon: 'bell', text: '小满的疫苗记录将在 33 天后到期', time: '昨天' },
-        { icon: 'edit', text: '林序更新了「2026 Q4 项目复盘」', time: '12 月 5 日' }
-      ];
+      : [{ icon: 'note', text: '还没有归档动态', time: '等待第一份资料' }];
     const activities = activitySeed.map((item) =>
       '<div class="activity-row"><span class="activity-icon">' + icon(item.icon, 13) + '</span><span class="activity-copy"><strong>' + esc(item.text) + '</strong><small>家庭空间动态</small></span><span class="activity-time">' + esc(item.time) + '</span></div>'
     ).join('');
@@ -1695,7 +2220,7 @@
     const invitePanel = '<div class="family-panel">' +
       '<div class="family-panel-head"><div class="family-panel-title">' + icon('users', 15) + ' 邀请新成员</div><span class="pill pill-green">' + adminCount + ' 位管理员</span></div>' +
       (cloudReady
-        ? '<p class="family-panel-sub">在成员卡片上点「邀请」生成链接；对方打开链接注册或登录后，会自动加入这个家庭并绑定为该成员。邀请 48 小时内有效。</p>' +
+        ? '<p class="family-panel-sub">在成员卡片上点「邀请」生成链接；对方已有登录账号时，打开链接登录后会自动加入并绑定为该成员。新成员账号请先在 Supabase 后台创建。邀请 48 小时内有效。</p>' +
           '<div class="invite-row">' +
             '<span class="invite-row-icon">' + icon('users', 14) + '</span>' +
             '<div><strong>添加成员档案</strong><small>孩子、长辈都可以，不需要登录账号</small></div>' +
@@ -1711,21 +2236,16 @@
           '<div style="display:flex;align-items:center;gap:6px;margin-top:12px;color:var(--faint);font-size:8px">' + icon('shield', 11) + ' 成员需通过邮箱验证后才能访问加密包</div>') +
     '</div>';
 
-    const familyHeroPhoto = cloudReady
-      ? '<div class="family-hero-photo family-hero-photo--placeholder">' +
-          '<div class="family-photo-fallback">' +
-            '<div class="avatar-group">' +
-              realMembers.slice(0, 4).map((m) => '<span class="avatar" style="--a:' + m.soft + ';--c:' + m.color + '">' + esc(m.initial) + '</span>').join('') +
-            '</div>' +
-            '<strong>' + esc(familyName) + '</strong>' +
-            '<small>照片和资料只在家庭成员之间流转</small>' +
+    const familyHeroPhoto = '<div class="family-hero-photo family-hero-photo--placeholder">' +
+        '<div class="family-photo-fallback">' +
+          '<div class="avatar-group">' +
+            realMembers.map((m) => '<span class="avatar" style="--a:' + m.soft + ';--c:' + m.color + '">' + esc(m.initial) + '</span>').join('') +
           '</div>' +
-          '<span class="family-photo-note">' + icon('lock', 10) + ' 仅家庭成员可见</span>' +
-        '</div>'
-      : '<div class="family-hero-photo">' +
-          '<img src="' + DATA.images.family + '" alt="一家人的合影" onerror="this.remove()">' +
-          '<span class="family-photo-note">' + icon('lock', 10) + ' 仅家庭成员可见</span>' +
-        '</div>';
+          '<strong>' + esc(familyName) + '</strong>' +
+          '<small>照片和资料只在家庭成员之间流转</small>' +
+        '</div>' +
+        '<span class="family-photo-note">' + icon('lock', 10) + ' 仅家庭成员可见</span>' +
+      '</div>';
 
     return '' +
       '<div class="page-head">' +
@@ -1744,11 +2264,11 @@
       '<section class="family-hero">' +
         '<div class="family-hero-copy">' +
           '<div class="family-kicker">' + icon('family', 13) + ' ONE FAMILY, ONE ARCHIVE</div>' +
-          '<h2>' + realMembers.length + ' 个人，<br>一本共同的<em>家史</em>。</h2>' +
+          '<h2>' + householdMembers().length + ' 个人，<br>一本共同的<em>家史</em>。</h2>' +
           '<p>从出生证明到第一幅画，从工资流水到项目复盘。资料各归其位，也在需要的时候，被家人稳稳接住。</p>' +
           '<div class="family-hero-bottom">' +
             '<div class="avatar-group">' + realMembers.map((m) => '<span class="avatar" style="--a:' + m.soft + ';--c:' + m.color + '">' + esc(m.initial) + '</span>').join('') + '</div>' +
-            '<div class="family-hero-meta"><strong>' + realMembers.length + ' 位成员</strong> · ' + adminCount + ' 位管理员<br>共同维护 ' + assets.length + ' 份资料</div>' +
+            '<div class="family-hero-meta"><strong>' + householdMembers().length + ' 位家人</strong> · ' + members.filter(function (m) { return m.inHousehold === false; }).length + ' 位亲人 · ' + adminCount + ' 位管理员<br>共同维护 ' + assets.length + ' 份资料</div>' +
           '</div>' +
           '<div class="family-hero-actions">' +
             (canManage
@@ -1822,6 +2342,132 @@
     setLayer(memberModalHTML(member), true, '#memberName');
   }
 
+  function openMeasureEditor(recordId, memberId) {
+    if (!(window.FVCloud && window.FVCloud.isReady())) {
+      showToast('登录后才能记录身高体重', 'warn');
+      return;
+    }
+    const record = recordId ? growthRecords.find((r) => r.id === recordId) : null;
+    const owner = record ? record.memberId : (memberId || state.growthChild);
+    const member = members.find((m) => m.id === owner);
+    if (!member) {
+      showToast('请先在家庭成员里添加孩子', 'warn');
+      return;
+    }
+    state.measureEdit = { id: record ? record.id : null, memberId: owner };
+    state.measureBusy = false;
+    const now = new Date();
+    const iso = now.getFullYear() + '-' +
+      String(now.getMonth() + 1).padStart(2, '0') + '-' +
+      String(now.getDate()).padStart(2, '0');
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal measure-modal" role="dialog" aria-modal="true" aria-label="记录身高体重">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">MEASUREMENT · ' + esc(member.name) + '</div>' +
+            '<h2 class="modal-title">' + (record ? '修改记录' : '记录身高体重') + '</h2>' +
+            '<p class="modal-sub">填写当天测量的数据，留空的项目不会显示。</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<div class="form-grid">' +
+              '<label class="field"><span>测量日期</span>' +
+                '<input class="input" type="date" id="measureDate" value="' + esc(record ? record.recordedOn : iso) + '" /></label>' +
+              '<label class="field"><span>身高（cm）</span>' +
+                '<input class="input" type="number" id="measureHeight" step="0.1" min="0" max="250" inputmode="decimal" value="' + (record && record.height != null ? esc(String(record.height)) : '') + '" placeholder="例如 96.5" /></label>' +
+              '<label class="field"><span>体重（kg）</span>' +
+                '<input class="input" type="number" id="measureWeight" step="0.1" min="0" max="300" inputmode="decimal" value="' + (record && record.weight != null ? esc(String(record.weight)) : '') + '" placeholder="例如 14.2" /></label>' +
+              '<label class="field field-span-2"><span>备注（可选）</span>' +
+                '<input class="input" type="text" id="measureNote" maxlength="500" value="' + esc(record ? record.note : '') + '" placeholder="例如：幼儿园体检" /></label>' +
+            '</div>' +
+          '</div>' +
+          '<footer class="modal-foot">' +
+            (record ? '<button class="btn btn-ghost" type="button" data-action="measure-delete">删除</button>' : '') +
+            '<button class="btn btn-primary" type="button" data-action="measure-save">保存</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true,
+      '#measureHeight'
+    );
+  }
+
+  function openHealthEditor(input) {
+    if (!(window.FVCloud && window.FVCloud.isReady())) {
+      showToast('登录后才能记录疫苗和体检', 'warn');
+      return;
+    }
+    const record = input && input.id
+      ? healthEvents.find(function (r) { return r.id === input.id; })
+      : null;
+    const memberId = record ? record.memberId : ((input && input.memberId) || state.growthChild);
+    const member = members.find(function (m) { return m.id === memberId; });
+    if (!member) {
+      showToast('请先在家庭成员里添加孩子', 'warn');
+      return;
+    }
+    const kind = record ? record.kind : (input && input.kind === 'checkup' ? 'checkup' : 'vaccine');
+    const title = record ? record.title : String((input && input.title) || '').trim();
+    if (!title) return;
+    const dose = record ? record.dose : (input && input.dose ? Number(input.dose) : null);
+    const date = record ? record.givenOn : ((input && input.date) || todayISO());
+    state.healthEdit = { id: record ? record.id : null, memberId: memberId, kind: kind, title: title, dose: dose };
+    state.healthBusy = false;
+    const kindLabel = kind === 'checkup' ? '儿保体检' : '疫苗接种';
+    const label = title + (dose ? ' · 第 ' + dose + ' 剂' : '');
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal measure-modal" role="dialog" aria-modal="true" aria-label="' + (record ? '修改' : '记录') + kindLabel + '">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">' + (kind === 'checkup' ? 'CHECKUP' : 'VACCINE') + ' · ' + esc(member.name) + '</div>' +
+            '<h2 class="modal-title">' + (record ? '修改记录' : '记录' + kindLabel) + '</h2>' +
+            '<p class="modal-sub">' + esc(label) + '</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<div class="form-grid">' +
+              '<label class="field"><span>' + (kind === 'checkup' ? '体检日期' : '接种日期') + '</span>' +
+                '<input class="input" type="date" id="healthDate" value="' + esc(date) + '" /></label>' +
+              '<label class="field"><span>备注（可选）</span>' +
+                '<input class="input" type="text" id="healthNote" maxlength="500" value="' + esc(record ? record.note : '') + '" placeholder="例如：黄阁镇社区卫生服务中心" /></label>' +
+            '</div>' +
+          '</div>' +
+          '<footer class="modal-foot">' +
+            (record ? '<button class="btn btn-ghost" type="button" data-action="health-delete">删除</button>' : '') +
+            '<button class="btn btn-primary" type="button" data-action="health-save">保存</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true,
+      '#healthDate'
+    );
+  }
+
+  function openVaultPassphrase(asset) {
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal" role="dialog" aria-modal="true" aria-label="输入加密口令">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">ENCRYPTED VAULT</div>' +
+            '<h2 class="modal-title">输入加密口令</h2>' +
+            '<p class="modal-sub">口令只在本机解密，不会上传或保存。忘记口令将无法恢复内容。</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<label class="field"><span>口令</span>' +
+              '<input class="input" id="vaultOpenPass" type="password" autocomplete="current-password" placeholder="输入加密时设置的口令" /></label>' +
+          '</div>' +
+          '<footer class="modal-foot">' +
+            '<button class="btn btn-ghost" type="button" data-action="close-layer">取消</button>' +
+            '<button class="btn btn-primary" type="button" data-action="vault-open-confirm" data-asset-id="' + esc(asset.id) + '">解密下载</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true,
+      '#vaultOpenPass'
+    );
+  }
+
   function openInviteModal(invite, link) {
     const name = invite && invite.member_name ? invite.member_name : '这位家人';
     const expires = invite && invite.expires_at ? new Date(invite.expires_at) : null;
@@ -1835,7 +2481,7 @@
           '<header class="modal-head">' +
             '<div class="modal-head-kicker">FAMILY INVITE</div>' +
             '<h2 class="modal-title">邀请 ' + esc(name) + '</h2>' +
-            '<p class="modal-sub">对方打开链接注册或登录后，会自动加入家庭并绑定为「' + esc(name) + '」。</p>' +
+            '<p class="modal-sub">对方已有登录账号时，打开链接登录后会自动加入家庭并绑定为「' + esc(name) + '」；新账号请先在 Supabase 后台创建。</p>' +
           '</header>' +
           '<div class="modal-body">' +
             '<div class="invite-code-box"><span>邀请码</span><strong>' + esc(invite.token) + '</strong></div>' +
@@ -1913,7 +2559,7 @@
         '</header>' +
         '<form id="memberForm" novalidate>' +
           '<div class="modal-body"><div class="form-grid">' +
-            '<div class="field field-span-2"><label for="memberName">姓名 <em>*</em></label><input class="input" id="memberName" name="name" type="text" maxlength="40" required value="' + esc(member ? member.name : '') + '" placeholder="例如：周小满" autocomplete="off" /></div>' +
+            '<div class="field field-span-2"><label for="memberName">姓名 <em>*</em></label><input class="input" id="memberName" name="name" type="text" maxlength="40" required value="' + esc(member ? member.name : '') + '" placeholder="例如：家人姓名" autocomplete="off" /></div>' +
             '<div class="field"><label for="memberRelation">关系</label><select class="select-input" id="memberRelation" name="relation">' + relationOptions + '</select></div>' +
             '<div class="field"><label for="memberInitial">头像字</label><input class="input" id="memberInitial" name="initial" type="text" maxlength="2" value="' + esc(member ? member.initial : '') + '" placeholder="留空取姓名首字" autocomplete="off" /></div>' +
             '<div class="field field-span-2"><label>生日</label>' +
@@ -2074,6 +2720,8 @@
   /* ---------- Notes ---------- */
 
   let editorDraft = { id: null, important: false, pinned: false };
+  let noteLightboxState = { images: [], index: 0 };
+  let noteLightboxTouchX = null;
 
   function htmlToPlain(html) {
     const host = document.createElement('div');
@@ -2206,6 +2854,40 @@
       'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
+  // 推送任务每 15 分钟跑一次，自动推算的提醒至少留在 15 分钟之后，
+  // 否则很容易出现「刚保存就错过这一轮」的情况。
+  function nextPushSlot() {
+    const date = new Date(Date.now() + 15 * 60000);
+    date.setSeconds(0, 0);
+    const remainder = date.getMinutes() % 15;
+    if (remainder) date.setMinutes(date.getMinutes() + (15 - remainder));
+    if (date.getHours() < 9) date.setHours(9, 0, 0, 0);
+    return date;
+  }
+
+  function checkedNoteOffsets() {
+    return $$('input[name="neOffset"]:checked', overlayRoot)
+      .map((input) => Number(input.value))
+      .filter((n) => Number.isInteger(n) && n <= 0 && n >= -365)
+      .sort((a, b) => a - b);
+  }
+
+  // 未填写首次提醒时，用最远的「提前 N 天」反推事件时间，
+  // 让选中的提醒尽量落在今天，并至少留 15 分钟给推送任务。
+  function autoReminderValue(offsets) {
+    const advance = (offsets || []).reduce((max, offset) => Math.max(max, Math.abs(offset)), 0);
+    const slot = nextPushSlot();
+    return toLocalInputValue(new Date(
+      slot.getFullYear(),
+      slot.getMonth(),
+      slot.getDate() + advance,
+      slot.getHours(),
+      slot.getMinutes(),
+      0,
+      0
+    ));
+  }
+
   function noteOffsetLabel(offset) {
     if (offset === 0) return '当天';
     if (offset === -1) return '提前 1 天';
@@ -2254,6 +2936,28 @@
       return result && result.at ? result : null;
     }
 
+    if (repeat === 'daily') {
+      const start = new Date(Math.max(base.getTime(), now.getTime() - 86400000));
+      const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+      // 最多看 400 天，覆盖 -365 天的提前提醒。
+      for (let i = 0; i < 400; i += 1) {
+        const occurrence = new Date(
+          startDay.getFullYear(),
+          startDay.getMonth(),
+          startDay.getDate() + i,
+          baseHour,
+          baseMinute,
+          0,
+          0
+        );
+        if (occurrence < base) continue;
+        const result = firstUpcoming(occurrence);
+        if (result && result.ended) return null;
+        if (result && result.at) return result;
+      }
+      return null;
+    }
+
     if (repeat === 'monthly') {
       const baseIndex = baseYear * 12 + baseMonth;
       const nowIndex = now.getFullYear() * 12 + now.getMonth();
@@ -2287,7 +2991,7 @@
     if (diff === 0) dayText = '今天';
     else if (diff === 1) dayText = '明天';
     else dayText = formatShort(next.at.slice(0, 10));
-    const repeatText = repeat === 'monthly' ? ' · 每月' : repeat === 'yearly' ? ' · 每年' : '';
+    const repeatText = repeat === 'daily' ? ' · 每日' : repeat === 'monthly' ? ' · 每月' : repeat === 'yearly' ? ' · 每年' : '';
     return dayText + ' ' + time + ' · ' + noteOffsetLabel(next.offset) + repeatText;
   }
 
@@ -2431,11 +3135,22 @@
           '<button class="ne-fmt" type="button" data-action="note-table" title="插入表格">▦ 表格</button>' +
           '<button class="ne-fmt" type="button" data-action="note-cmd" data-cmd="removeFormat" title="清除格式">清除</button>' +
         '</div>' +
+        '<div class="ne-tablebar" id="neTableBar" hidden>' +
+          '<span class="ne-tablebar-label">表格</span>' +
+          '<button class="ne-tbtn" type="button" data-action="table-row-before">↑ 上方加行</button>' +
+          '<button class="ne-tbtn" type="button" data-action="table-row-after">↓ 下方加行</button>' +
+          '<button class="ne-tbtn" type="button" data-action="table-col-before">← 左加列</button>' +
+          '<button class="ne-tbtn" type="button" data-action="table-col-after">右加列 →</button>' +
+          '<button class="ne-tbtn" type="button" data-action="table-row-delete">删行</button>' +
+          '<button class="ne-tbtn" type="button" data-action="table-col-delete">删列</button>' +
+          '<button class="ne-tbtn" type="button" data-action="table-header">表头</button>' +
+          '<button class="ne-tbtn is-danger" type="button" data-action="table-delete">删表格</button>' +
+        '</div>' +
         '<div class="ne-color-panel" id="neColorPanel" hidden>' + colors +
           '<label class="ne-custom-color"><input type="color" id="neCustomColor" value="#c77a50" /> 自定义</label>' +
         '</div>' +
         '<div class="ne-scroll">' +
-          '<input class="ne-title" id="neTitle" type="text" placeholder="标题" autocomplete="off" value="' + esc(note ? note.title : '') + '" />' +
+          '<textarea class="ne-title" id="neTitle" rows="1" maxlength="160" placeholder="标题" autocomplete="off">' + esc(note ? note.title : '') + '</textarea>' +
           '<div class="ne-body-rich" id="neBody" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="开始输入…">' + noteHtml + '</div>' +
           '<div class="ne-fields">' +
             '<label class="ne-field"><span>标签</span>' +
@@ -2447,6 +3162,7 @@
             '<label class="ne-field"><span>重复</span>' +
               '<select id="neRepeat">' +
                 '<option value="none"' + (repeat === 'none' ? ' selected' : '') + '>不重复</option>' +
+                '<option value="daily"' + (repeat === 'daily' ? ' selected' : '') + '>每日</option>' +
                 '<option value="monthly"' + (repeat === 'monthly' ? ' selected' : '') + '>每月</option>' +
                 '<option value="yearly"' + (repeat === 'yearly' ? ' selected' : '') + '>每年</option>' +
               '</select>' +
@@ -2455,12 +3171,28 @@
               '<input id="neTerm" type="number" min="0" max="100" step="1" inputmode="numeric" value="' + esc(String(termYears)) + '" placeholder="留空表示长期" />' +
             '</label>' +
             '<div class="ne-field ne-field-wide"><span>提醒提前（可多选）</span>' +
-              '<div class="ne-offsets">' +
+              '<div class="ne-offsets" id="neOffsets">' +
                 [[-30, '提前 30 天'], [-7, '提前 1 周'], [-3, '提前 3 天'], [-1, '提前 1 天'], [0, '当天']].map(function (item) {
                   return '<label class="ne-offset"><input type="checkbox" name="neOffset" value="' + item[0] + '"' + (offsets.indexOf(item[0]) >= 0 ? ' checked' : '') + ' /><span>' + item[1] + '</span></label>';
                 }).join('') +
               '</div>' +
+              '<small class="ne-offsets-hint">未填首次提醒时，会按所选提前项自动推算，并至少留 15 分钟给推送任务。</small>' +
             '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ne-table-overlay" id="neTableOverlay" hidden>' +
+          '<button class="ne-edge-btn ne-edge-row" type="button" data-action="table-append-row" aria-label="添加行">+</button>' +
+          '<button class="ne-edge-btn ne-edge-col" type="button" data-action="table-append-col" aria-label="添加列">+</button>' +
+          '<button class="ne-edge-btn ne-edge-corner" type="button" data-action="table-corner" aria-label="表格操作">+</button>' +
+          '<div class="ne-table-menu" id="neTableMenu" hidden>' +
+            '<button type="button" data-action="table-row-after">↓ 下方加行</button>' +
+            '<button type="button" data-action="table-col-after">右加列 →</button>' +
+            '<button type="button" data-action="table-row-before">↑ 上方加行</button>' +
+            '<button type="button" data-action="table-col-before">← 左加列</button>' +
+            '<span class="ne-table-menu-sep"></span>' +
+            '<button type="button" data-action="table-row-delete">删除当前行</button>' +
+            '<button type="button" data-action="table-col-delete">删除当前列</button>' +
+            '<button type="button" class="is-danger" data-action="table-delete">删除表格</button>' +
           '</div>' +
         '</div>' +
         '<footer class="ne-tools">' +
@@ -2469,8 +3201,16 @@
           '<button class="ne-tool' + (note && note.pinned ? ' is-on' : '') + '" type="button" data-action="note-pin" id="nePin">' + (note && note.pinned ? '已置顶' : '置顶') + '</button>' +
           (note ? '<button class="ne-tool ne-danger" type="button" data-action="note-delete">删除</button>' : '') +
         '</footer>' +
-        '<div class="ne-lightbox" id="neLightbox" data-action="note-lightbox-close" hidden>' +
-          '<img alt="查看图片" />' +
+        '<div class="ne-lightbox" id="neLightbox" hidden>' +
+          '<div class="ne-lightbox-stage">' +
+            '<button class="ne-lightbox-nav is-prev" type="button" data-action="note-lightbox-prev" aria-label="上一张">' + icon('chevron-left', 22) + '</button>' +
+            '<img alt="查看图片" />' +
+            '<button class="ne-lightbox-nav is-next" type="button" data-action="note-lightbox-next" aria-label="下一张">' + icon('chevron-right', 22) + '</button>' +
+          '</div>' +
+          '<div class="ne-lightbox-bar">' +
+            '<span class="ne-lightbox-count" id="neLightboxCount">1 / 1</span>' +
+            '<button class="ne-lightbox-btn" type="button" data-action="note-lightbox-download">' + icon('download', 14) + ' 下载</button>' +
+          '</div>' +
           '<button class="ne-lightbox-close" type="button" data-action="note-lightbox-close" aria-label="关闭">' + icon('close', 18) + '</button>' +
         '</div>' +
         '<input type="file" id="neImageInput" accept="image/*" hidden />' +
@@ -2490,16 +3230,71 @@
     editorDraft = { id: note ? note.id : null, important: !!note && !!note.important, pinned: !!note && !!note.pinned, deleteArmed: false };
     setLayer(noteEditorHTML(note), true);
 
+    const titleInput = $('#neTitle', overlayRoot);
+    if (titleInput) {
+      const growTitle = function () {
+        titleInput.style.height = 'auto';
+        titleInput.style.height = titleInput.scrollHeight + 'px';
+      };
+      titleInput.addEventListener('input', growTitle);
+      titleInput.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        const bodyEl = $('#neBody', overlayRoot);
+        if (bodyEl) bodyEl.focus();
+      });
+      window.setTimeout(growTitle, 0);
+    }
     const bar = $('.ne-formatbar', overlayRoot);
     if (bar) {
       bar.addEventListener('mousedown', function (event) {
         if (event.target.closest('button')) event.preventDefault();
       });
     }
+    const tableBar = $('#neTableBar', overlayRoot);
+    if (tableBar) {
+      tableBar.addEventListener('mousedown', function (event) {
+        if (event.target.closest('button')) event.preventDefault();
+      });
+    }
+    const tableOverlay = $('#neTableOverlay', overlayRoot);
+    if (tableOverlay) {
+      tableOverlay.addEventListener('mousedown', function (event) {
+        if (event.target.closest('button')) event.preventDefault();
+      });
+    }
+    const scroller = $('.ne-scroll', overlayRoot);
+    if (scroller) {
+      scroller.addEventListener('scroll', positionTableOverlay);
+    }
     const panel = $('#neColorPanel', overlayRoot);
     if (panel) {
       panel.addEventListener('mousedown', function (event) {
         if (event.target.closest('button')) event.preventDefault();
+      });
+    }
+    const offsetsBox = $('#neOffsets', overlayRoot);
+    const remindInput = $('#neRemind', overlayRoot);
+    if (offsetsBox && remindInput) {
+      const syncOffsetReminder = function () {
+        const offsets = checkedNoteOffsets();
+        if (!offsets.length) {
+          if (remindInput.dataset.auto === '1') {
+            remindInput.value = '';
+            delete remindInput.dataset.auto;
+          }
+          return;
+        }
+        // 手工填过的时间优先；只有空着或上次是自动推算的才覆盖。
+        if (remindInput.value && remindInput.dataset.auto !== '1') return;
+        remindInput.value = autoReminderValue(offsets);
+        remindInput.dataset.auto = '1';
+      };
+      offsetsBox.addEventListener('change', function (event) {
+        if (event.target && event.target.name === 'neOffset') syncOffsetReminder();
+      });
+      remindInput.addEventListener('input', function () {
+        delete remindInput.dataset.auto;
       });
     }
     const body = $('#neBody', overlayRoot);
@@ -2510,9 +3305,53 @@
         const img = event.target.closest('img');
         if (!img) return;
         event.preventDefault();
-        openNoteLightbox(img.src, img.alt);
+        openNoteLightbox(img);
+      });
+      body.addEventListener('click', updateTableBar);
+      body.addEventListener('keyup', updateTableBar);
+      body.addEventListener('keydown', function (event) {
+        if (event.key !== 'Tab') return;
+        const cell = currentTableCell();
+        if (!cell) return;
+        event.preventDefault();
+        const table = cell.closest('table');
+        if (!table) return;
+        const cells = Array.from(table.querySelectorAll('th, td'));
+        const index = cells.indexOf(cell);
+        const next = cells[index + (event.shiftKey ? -1 : 1)];
+        if (next) {
+          placeCaretAtEnd(next);
+          return;
+        }
+        if (event.shiftKey) return;
+        const lastRow = table.rows[table.rows.length - 1];
+        if (!lastRow) return;
+        const newRow = document.createElement('tr');
+        Array.from(lastRow.cells).forEach(function () {
+          newRow.appendChild(emptyTableCell('td'));
+        });
+        lastRow.after(newRow);
+        placeCaretAtEnd(newRow.cells[0]);
       });
       updateNoteCount();
+      updateTableBar();
+    }
+    const noteLightbox = $('#neLightbox', overlayRoot);
+    if (noteLightbox) {
+      noteLightbox.addEventListener('click', function (event) {
+        if (event.target === noteLightbox || event.target.classList.contains('ne-lightbox-stage')) {
+          closeNoteLightbox();
+        }
+      });
+      noteLightbox.addEventListener('touchstart', function (event) {
+        if (event.touches && event.touches.length) noteLightboxTouchX = event.touches[0].clientX;
+      }, { passive: true });
+      noteLightbox.addEventListener('touchend', function (event) {
+        if (noteLightboxTouchX === null || !event.changedTouches || !event.changedTouches.length) return;
+        const dx = event.changedTouches[0].clientX - noteLightboxTouchX;
+        noteLightboxTouchX = null;
+        if (Math.abs(dx) > 45) stepNoteLightbox(dx < 0 ? 1 : -1);
+      });
     }
     const target = note ? body : $('#neTitle', overlayRoot);
     if (target) {
@@ -2561,10 +3400,20 @@
     }
 
     const tags = (tagsEl ? tagsEl.value : '').split(/[,，]/).map((s) => s.trim()).filter(Boolean);
-    const remind = remindEl && remindEl.value ? remindEl.value : null;
+    const offsets = checkedNoteOffsets();
+    let remind = remindEl && remindEl.value ? remindEl.value : null;
+    // 只勾了「提前 N 天 / 当天」但没填首次提醒时，自动推算一个至少 15 分钟后的时间，
+    // 避免保存后静默地没有提醒。
+    if (!remind && offsets.length) {
+      remind = autoReminderValue(offsets);
+      if (remindEl) {
+        remindEl.value = remind;
+        remindEl.dataset.auto = '1';
+      }
+    }
     const repeatEl = $('#neRepeat', overlayRoot);
     const termEl = $('#neTerm', overlayRoot);
-    let repeat = repeatEl && (repeatEl.value === 'monthly' || repeatEl.value === 'yearly') ? repeatEl.value : 'none';
+    let repeat = repeatEl && /^(daily|monthly|yearly)$/.test(repeatEl.value) ? repeatEl.value : 'none';
     if (!remind) repeat = 'none';
     let repeatUntil = null;
     if (remind && repeat !== 'none' && termEl && String(termEl.value).trim()) {
@@ -2578,10 +3427,6 @@
         }
       }
     }
-    const offsets = $$('input[name="neOffset"]:checked', overlayRoot)
-      .map((input) => Number(input.value))
-      .filter((n) => Number.isInteger(n) && n <= 0 && n >= -365)
-      .sort((a, b) => a - b);
     if (remind && !offsets.length) offsets.push(0);
 
     if (window.FVCloud && window.FVCloud.isReady()) {
@@ -2750,22 +3595,299 @@
     updateNoteCount();
   }
 
-  function openNoteLightbox(src, alt) {
+  function imageExtension(src, name) {
+    const nameMatch = /\.([a-zA-Z0-9]{2,5})$/.exec(String(name || ''));
+    const dataMatch = /^data:image\/([a-zA-Z0-9.+-]+)/i.exec(String(src || ''));
+    let ext = dataMatch ? dataMatch[1] : (nameMatch ? nameMatch[1] : '');
+    if (!ext) {
+      const urlMatch = String(src || '').split('#')[0].split('?')[0].match(/\.([a-zA-Z0-9]{2,5})$/);
+      ext = urlMatch ? urlMatch[1] : 'jpg';
+    }
+    ext = ext.toLowerCase();
+    if (ext === 'jpeg') return 'jpg';
+    if (ext === 'svg+xml') return 'svg';
+    return ext.replace('+xml', '');
+  }
+
+  function downloadImageSrc(src, name, index) {
+    if (!src) return;
+    const safeBase = String(name || '图片').replace(/[\\/:*?"<>|]/g, '_').slice(0, 50) || '图片';
+    const hasExt = /\.[a-zA-Z0-9]{2,5}$/.test(safeBase);
+    const filename = hasExt
+      ? safeBase
+      : safeBase + (index != null ? '-' + (index + 1) : '') + '.' + imageExtension(src, safeBase);
+    const click = function (href) {
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = filename;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    };
+    if (/^(data|blob):/i.test(src)) {
+      click(src);
+      return;
+    }
+    fetch(src, { credentials: 'omit' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('DOWNLOAD_FAILED');
+        return res.blob();
+      })
+      .then(function (blob) {
+        const url = URL.createObjectURL(blob);
+        click(url);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      })
+      .catch(function () {
+        window.open(src, '_blank', 'noopener');
+      });
+  }
+
+  function openNoteLightbox(imgEl) {
+    const box = $('#neLightbox', overlayRoot);
+    if (!box || !imgEl) return;
+    const images = $$('#neBody img', overlayRoot);
+    noteLightboxState = {
+      images: images.map(function (img, i) {
+        return { src: img.src, alt: img.getAttribute('alt') || ('笔记图片 ' + (i + 1)) };
+      }),
+      index: Math.max(0, images.indexOf(imgEl))
+    };
+    paintNoteLightbox();
+    box.hidden = false;
+  }
+
+  function paintNoteLightbox() {
     const box = $('#neLightbox', overlayRoot);
     if (!box) return;
-    const img = $('img', box);
-    if (!img) return;
-    img.src = src;
-    img.alt = alt || '查看图片';
-    box.hidden = false;
+    const images = noteLightboxState.images || [];
+    const count = images.length;
+    noteLightboxState.index = count
+      ? Math.max(0, Math.min(noteLightboxState.index, count - 1))
+      : 0;
+    const current = count ? images[noteLightboxState.index] : null;
+    const img = $('.ne-lightbox-stage img', box);
+    if (img) {
+      if (current) {
+        img.src = current.src;
+        img.alt = current.alt || '查看图片';
+      } else {
+        img.removeAttribute('src');
+        img.alt = '查看图片';
+      }
+    }
+    const countEl = $('#neLightboxCount', box);
+    if (countEl) countEl.textContent = count ? (noteLightboxState.index + 1) + ' / ' + count : '0 / 0';
+    $$('.ne-lightbox-nav', box).forEach(function (btn) { btn.hidden = count < 2; });
+    const downloadBtn = $('[data-action="note-lightbox-download"]', box);
+    if (downloadBtn) downloadBtn.hidden = !current;
+  }
+
+  function stepNoteLightbox(delta) {
+    const count = (noteLightboxState.images || []).length;
+    if (count < 2) return;
+    noteLightboxState.index = (noteLightboxState.index + delta + count) % count;
+    paintNoteLightbox();
+  }
+
+  function downloadNoteLightbox() {
+    const images = noteLightboxState.images || [];
+    const current = images[noteLightboxState.index];
+    if (!current) return;
+    downloadImageSrc(current.src, current.alt || '笔记图片', noteLightboxState.index);
   }
 
   function closeNoteLightbox() {
     const box = $('#neLightbox', overlayRoot);
     if (!box) return;
     box.hidden = true;
-    const img = $('img', box);
+    const img = $('.ne-lightbox-stage img', box);
     if (img) img.removeAttribute('src');
+  }
+
+  function emptyTableCell(tag) {
+    const cell = document.createElement(tag || 'td');
+    cell.innerHTML = '&nbsp;';
+    return cell;
+  }
+
+  function currentTableCell() {
+    const sel = window.getSelection();
+    if (!sel || !sel.anchorNode) return null;
+    const node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+    if (!node || !node.closest) return null;
+    return node.closest('#neBody td, #neBody th');
+  }
+
+  function placeCaretAtEnd(el) {
+    if (!el) return;
+    const editor = el.closest('[contenteditable="true"]');
+    if (editor) editor.focus();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function updateTableBar() {
+    const bar = $('#neTableBar', overlayRoot);
+    const cell = currentTableCell();
+    if (bar) bar.hidden = !cell;
+    const body = $('#neBody', overlayRoot);
+    if (body) {
+      body.querySelectorAll('td.is-active, th.is-active').forEach(function (el) {
+        el.classList.remove('is-active');
+      });
+    }
+    if (cell) cell.classList.add('is-active');
+    positionTableOverlay();
+  }
+
+  function tableAction(kind) {
+    const cell = currentTableCell();
+    if (!cell) return;
+    const row = cell.parentElement;
+    const table = cell.closest('table');
+    if (!table || !row) return;
+    const rowIndex = row.rowIndex;
+    const colIndex = Array.from(row.cells).indexOf(cell);
+
+    if (kind === 'row-before' || kind === 'row-after') {
+      const newRow = document.createElement('tr');
+      Array.from(row.cells).forEach(function () {
+        newRow.appendChild(emptyTableCell('td'));
+      });
+      if (kind === 'row-before') row.before(newRow);
+      else row.after(newRow);
+      placeCaretAtEnd(newRow.cells[0]);
+    } else if (kind === 'col-before' || kind === 'col-after') {
+      Array.from(table.rows).forEach(function (r) {
+        const current = r.cells[colIndex];
+        if (!current) return;
+        const newCell = emptyTableCell(current.tagName.toLowerCase() === 'th' ? 'th' : 'td');
+        if (kind === 'col-before') current.before(newCell);
+        else current.after(newCell);
+      });
+      const target = table.rows[rowIndex] &&
+        table.rows[rowIndex].cells[colIndex + (kind === 'col-after' ? 1 : 0)];
+      placeCaretAtEnd(target || cell);
+    } else if (kind === 'row-delete') {
+      if (table.rows.length <= 1) {
+        table.remove();
+      } else {
+        row.remove();
+        const target = table.rows[Math.min(rowIndex, table.rows.length - 1)];
+        if (target) placeCaretAtEnd(target.cells[0]);
+      }
+    } else if (kind === 'col-delete') {
+      if (row.cells.length <= 1) {
+        table.remove();
+      } else {
+        Array.from(table.rows).forEach(function (r) {
+          if (r.cells[colIndex]) r.cells[colIndex].remove();
+        });
+        const targetRow = table.rows[Math.min(rowIndex, table.rows.length - 1)];
+        if (targetRow) {
+          placeCaretAtEnd(targetRow.cells[Math.min(colIndex, targetRow.cells.length - 1)]);
+        }
+      }
+    } else if (kind === 'header') {
+      const firstRow = table.rows[0];
+      if (!firstRow) return;
+      const hasHeader = !!firstRow.querySelector('th');
+      Array.from(firstRow.cells).forEach(function (c) {
+        const el = document.createElement(hasHeader ? 'td' : 'th');
+        el.innerHTML = c.innerHTML;
+        if (c.colSpan > 1) el.colSpan = c.colSpan;
+        if (c.rowSpan > 1) el.rowSpan = c.rowSpan;
+        c.replaceWith(el);
+      });
+      if (table.rows[0] && table.rows[0].cells[0]) placeCaretAtEnd(table.rows[0].cells[0]);
+    } else if (kind === 'row-append') {
+      const lastRow = table.rows[table.rows.length - 1];
+      if (lastRow) {
+        const newRow = document.createElement('tr');
+        Array.from(lastRow.cells).forEach(function () {
+          newRow.appendChild(emptyTableCell('td'));
+        });
+        lastRow.after(newRow);
+        placeCaretAtEnd(newRow.cells[0]);
+      }
+    } else if (kind === 'col-append') {
+      Array.from(table.rows).forEach(function (r) {
+        const last = r.cells[r.cells.length - 1];
+        const tag = last && last.tagName.toLowerCase() === 'th' ? 'th' : 'td';
+        r.appendChild(emptyTableCell(tag));
+      });
+      if (table.rows[rowIndex] && table.rows[rowIndex].cells[colIndex]) {
+        placeCaretAtEnd(table.rows[rowIndex].cells[colIndex]);
+      }
+    } else if (kind === 'delete') {
+      table.remove();
+    }
+
+    updateNoteCount();
+    updateTableBar();
+    hideTableMenu();
+  }
+
+  function hideTableMenu() {
+    const menu = $('#neTableMenu', overlayRoot);
+    if (menu) menu.hidden = true;
+  }
+
+  function positionTableOverlay() {
+    const overlay = $('#neTableOverlay', overlayRoot);
+    if (!overlay) return;
+    const cell = currentTableCell();
+    const table = cell ? cell.closest('table') : null;
+    if (!table) {
+      overlay.hidden = true;
+      hideTableMenu();
+      return;
+    }
+    const rect = table.getBoundingClientRect();
+    const scroll = $('.ne-scroll', overlayRoot);
+    const scrollRect = scroll ? scroll.getBoundingClientRect() : null;
+    const topLimit = scrollRect ? scrollRect.top : 0;
+    const bottomLimit = scrollRect ? scrollRect.bottom : window.innerHeight;
+    if (rect.bottom < topLimit || rect.top > bottomLimit) {
+      overlay.hidden = true;
+      hideTableMenu();
+      return;
+    }
+    overlay.hidden = false;
+    const rowBtn = $('.ne-edge-row', overlay);
+    const colBtn = $('.ne-edge-col', overlay);
+    const corner = $('.ne-edge-corner', overlay);
+    const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+    if (rowBtn) {
+      rowBtn.style.left = clamp(rect.left + rect.width / 2 - 11, 6, window.innerWidth - 28) + 'px';
+      rowBtn.style.top = clamp(rect.bottom + 3, 6, window.innerHeight - 28) + 'px';
+    }
+    if (colBtn) {
+      colBtn.style.left = clamp(rect.right + 3, 6, window.innerWidth - 28) + 'px';
+      colBtn.style.top = clamp(rect.top + rect.height / 2 - 11, 6, window.innerHeight - 28) + 'px';
+    }
+    if (corner) {
+      corner.style.left = clamp(rect.right + 3, 6, window.innerWidth - 28) + 'px';
+      corner.style.top = clamp(rect.bottom + 3, 6, window.innerHeight - 28) + 'px';
+    }
+    const menu = $('#neTableMenu', overlay);
+    if (menu && !menu.hidden) {
+      menu.style.left = clamp(rect.right + 3, 6, window.innerWidth - 190) + 'px';
+      menu.style.top = clamp(rect.bottom + 30, 6, window.innerHeight - 230) + 'px';
+    }
+  }
+
+  function toggleTableMenu() {
+    const menu = $('#neTableMenu', overlayRoot);
+    if (!menu) return;
+    menu.hidden = !menu.hidden;
+    positionTableOverlay();
   }
 
   /* ---------- Devices ---------- */
@@ -2829,7 +3951,7 @@
     state.deviceLog.unshift({ id: id, at: new Date().toISOString() });
 
     if (device.action === 'view') {
-      showToast('演示模式：正式版会在 Home Assistant 里打开 ' + device.name + ' 的实时画面', 'default');
+      showToast('设备控制暂未接入：' + device.name, 'default');
       return;
     }
 
@@ -2846,11 +3968,11 @@
         ? (device.group === '照明' ? '开灯' : '开机')
         : (device.group === '照明' ? '关灯' : '关机');
       render();
-      showToast(device.name + (wasOn ? ' 已关闭' : ' 已打开') + '（演示）', 'success');
+      showToast(device.name + ' 控制暂未接入', 'warn');
       return;
     }
 
-    showToast('演示模式：已向 ' + device.name + ' 发送「' + device.actionLabel + '」指令', 'success');
+    showToast('设备控制暂未接入：' + device.name, 'warn');
   }
 
   /* ---------- Mine ---------- */
@@ -2863,11 +3985,12 @@
     const spaceTiles = [
       { view: 'growth', icon: 'sprout', name: '成长时光', sub: childCount ? childCount + ' 个孩子的第一次' : '把第一次串起来' },
       { view: 'devices', icon: 'cpu', name: '家庭设备', sub: devices.length + ' 台 · ' + devices.filter((d) => d.online).length + ' 台在线' },
-      { view: 'family', icon: 'users', name: '家庭成员', sub: members.length + ' 位成员与权限' }
+      { view: 'family', icon: 'users', name: '家庭成员', sub: householdMembers().length + ' 位家人与权限' }
     ];
     const toolTiles = [
       { action: 'open-index', icon: 'spark-index', name: '一键索引', sub: '导出成清单' },
-      { action: 'reminder-center', icon: 'bell', name: '提醒中心', sub: '笔记、生日与到期' }
+      { view: 'reminders', icon: 'bell', name: '提醒管理', sub: '生日、收件人与推送' },
+      { action: 'reminder-center', icon: 'clock', name: '提醒中心', sub: '最近即将到来' }
     ];
     if (window.FVCloud && window.FVCloud.isReady() &&
         typeof window.FVCloud.canManageMembers === 'function' &&
@@ -2889,10 +4012,10 @@
       '<div class="section-title-wrap"><div class="section-eyebrow">ACCOUNT</div><h2 class="section-title">账号</h2></div>' +
     '</div><div class="mine-list">' +
       (cloudReady
-        ? '<div class="mine-row"><span>' + icon('key', 16) + '登录邮箱</span><span class="mine-value">' + esc(user.email || '已登录') + '</span></div>' +
+        ? '<div class="mine-row"><span>' + icon('key', 16) + '登录账号</span><span class="mine-value">' + esc(loginIdentifier(user.email) || '已登录') + '</span></div>' +
           '<button class="mine-row mine-row-button" type="button" data-cloud-signout><span>' + icon('logout', 16) + '退出登录</span><span class="mine-value">切换账号</span></button>'
-        : '<button class="mine-row mine-row-button" type="button" data-cloud-openauth><span>' + icon('key', 16) + '登录 / 注册</span><span class="mine-value">同步到云端</span></button>' +
-          '<div class="mine-row"><span>' + icon('cloud', 16) + '数据状态</span><span class="mine-value">当前为演示数据</span></div>') +
+        : '<button class="mine-row mine-row-button" type="button" data-cloud-openauth><span>' + icon('key', 16) + '登录</span><span class="mine-value">同步到云端</span></button>' +
+          '<div class="mine-row"><span>' + icon('cloud', 16) + '数据状态</span><span class="mine-value">未登录</span></div>') +
     '</div></section>';
 
     return '' +
@@ -3091,7 +4214,7 @@
       if (!next) return;
       const when = new Date(next.at);
       if (isNaN(when.getTime())) return;
-      const repeatText = note.repeat === 'monthly' ? ' · 每月' : note.repeat === 'yearly' ? ' · 每年' : '';
+      const repeatText = note.repeat === 'daily' ? ' · 每日' : note.repeat === 'monthly' ? ' · 每月' : note.repeat === 'yearly' ? ' · 每年' : '';
       items.push({
         when: when,
         title: note.title,
@@ -3123,6 +4246,26 @@
           source: '生日'
         });
       });
+      relatives.forEach((relative) => {
+        if (!relative.birthday) return;
+        const next = window.FVLunar.nextBirthday(relative);
+        if (!next) return;
+        const plan = Array.isArray(relative.reminderOffsets) && relative.reminderOffsets.length
+          ? relative.reminderOffsets.map(function (offset) {
+              return { offset: offset, time: relative.remindTime || '09:00' };
+            })
+          : window.FVLunar.reminderPlan();
+        const when = nextFromPlan(next.date, plan) || new Date(next.date + 'T09:00:00');
+        items.push({
+          when: when,
+          title: relative.name + ' 的生日',
+          sub: '亲人 · 仅生日提醒',
+          icon: 'heart',
+          action: 'open-reminder-page',
+          id: relative.id,
+          source: '亲人'
+        });
+      });
     }
 
     const assetPlan = [{ offset: -30, time: '09:00' }, { offset: -1, time: '09:00' }, { offset: 0, time: '09:00' }];
@@ -3141,6 +4284,37 @@
       });
     });
 
+    // 疫苗 / 儿保：按广东程序提前一周生成待办，和微信推送保持一致。
+    if (window.FVCloud && window.FVCloud.isReady()) {
+      const now = new Date();
+      members.forEach((member) => {
+        if (!member.isChild || !member.birthday) return;
+        const records = healthEvents.filter(function (r) { return r.memberId === member.id; });
+        const plan = computeHealthPlan(member, records);
+        if (!plan) return;
+        const pending = [];
+        if (plan.nextRequiredShot) pending.push(Object.assign({ kind: 'vaccine' }, plan.nextRequiredShot));
+        if (plan.nextCheckup) pending.push(Object.assign({ kind: 'checkup' }, plan.nextCheckup));
+        pending.forEach((item) => {
+          const dueAt = new Date(item.dueOn + 'T09:00:00');
+          const when = new Date(dueAt.getTime() - 7 * 86400000);
+          if (isNaN(when.getTime()) || when < now) return;
+          const label = item.kind === 'checkup'
+            ? item.title
+            : item.title + (item.dose ? ' 第 ' + item.dose + ' 剂' : '');
+          items.push({
+            when: when,
+            title: member.name + ' · ' + label,
+            sub: (item.kind === 'checkup' ? '儿保体检' : '疫苗接种') + ' · 提前 1 周 · ' + formatDate(item.dueOn),
+            icon: item.kind === 'checkup' ? 'heart' : 'shield',
+            action: 'open-health',
+            id: member.id,
+            source: item.kind === 'checkup' ? '儿保' : '疫苗'
+          });
+        });
+      });
+    }
+
     items.sort((a, b) => a.when - b.when);
     return items;
   }
@@ -3151,6 +4325,8 @@
       let attrs = '';
       if (item.action === 'open-note') attrs = ' data-note-id="' + esc(item.id) + '"';
       else if (item.action === 'open-member') attrs = ' data-member-id="' + esc(item.id) + '"';
+      else if (item.action === 'open-health') attrs = ' data-owner="' + esc(item.id) + '"';
+      else if (item.action === 'open-reminder-page') attrs = '';
       else attrs = ' data-asset-id="' + esc(item.id) + '"';
       const when = reminderWhenParts(item.when);
       return '<button class="reminder-row" type="button" data-action="' + item.action + '"' + attrs + '>' +
@@ -3168,11 +4344,11 @@
           '<header class="modal-head">' +
             '<div class="modal-head-kicker">REMINDER CENTER</div>' +
             '<h2 class="modal-title" id="reminderCenterTitle">提醒中心</h2>' +
-            '<p class="modal-sub">笔记、家人生日和资料到期都会汇总到这里；生日和到期提醒不需要单独设置。</p>' +
+            '<p class="modal-sub">笔记、家人生日、资料到期，以及提前一周的疫苗/儿保待办都会汇总到这里。</p>' +
           '</header>' +
           '<div class="modal-body">' +
             '<div class="push-card">' +
-              '<div class="push-copy"><strong>微信提醒推送</strong><small>绑定 Server酱后按人私发：笔记只发给创建者，生日和到期提醒发给所有绑定成员。</small></div>' +
+              '<div class="push-copy"><strong>微信提醒推送</strong><small>绑定 Server酱后按人私发：笔记只发给创建者；生日、到期提醒，以及提前一周的疫苗/儿保待办发给所有绑定成员。</small></div>' +
               '<div class="push-actions">' +
                 ((typeof window.FVCloud.canManageMembers === 'function' && window.FVCloud.canManageMembers())
                   ? '<button class="btn btn-outline btn-sm" type="button" data-action="push-settings">配置推送</button>'
@@ -3186,6 +4362,7 @@
           '</div>' +
           '<footer class="modal-foot">' +
             '<span class="foot-note">' + items.length + ' 项即将到来</span>' +
+            '<button class="btn btn-ghost" type="button" data-view="reminders">管理提醒</button>' +
             '<button class="btn btn-primary" type="button" data-action="close-layer">关闭</button>' +
           '</footer>' +
         '</section>' +
@@ -3194,12 +4371,400 @@
     );
   }
 
+  /* ---------- 提醒管理页面 ---------- */
+
+  const REMINDER_OFFSET_PRESETS = [-30, -14, -7, -3, -1, 0];
+
+  function birthdayPlanFor(member) {
+    return (member && member.reminders && member.reminders.length)
+      ? member.reminders
+      : (window.FVLunar ? window.FVLunar.reminderPlan() : []);
+  }
+
+  function birthdayRecipientsFor(memberId) {
+    return birthdayRecipients
+      .filter(function (row) { return row.memberId === memberId; })
+      .map(function (row) {
+        return members.find(function (m) { return m.id === row.recipientMemberId; });
+      })
+      .filter(Boolean);
+  }
+
+  function ensurePushBindingStatus() {
+    if (state.pushBoundMemberIds) return;
+    if (!(window.FVCloud && window.FVCloud.isReady() &&
+        typeof window.FVCloud.canManageMembers === 'function' && window.FVCloud.canManageMembers())) {
+      return;
+    }
+    state.pushBoundMemberIds = [];
+    window.FVCloud.getPushBindings().then(function (rows) {
+      state.pushBoundMemberIds = (rows || [])
+        .filter(function (row) { return row.enabled !== false && row.send_key; })
+        .map(function (row) { return row.member_id; });
+      if (state.view === 'reminders') render();
+    }).catch(function (err) {
+      console.warn('[家序] 读取推送绑定失败：', err);
+    });
+  }
+
+  function renderReminders() {
+    ensurePushBindingStatus();
+    const cloudReady = !!(window.FVCloud && window.FVCloud.isReady());
+    const canManage = cloudReady && typeof window.FVCloud.canManageMembers === 'function' && window.FVCloud.canManageMembers();
+    const canFollow = cloudReady;
+    const myMemberId = (DATA.currentUser && DATA.currentUser.memberId) || null;
+    const household = householdMembers();
+    const withBirthday = members.filter(function (m) { return !!m.birthday; });
+    const boundIds = state.pushBoundMemberIds || [];
+    const configuredCount = relatives.filter(function (r) {
+      return Array.isArray(r.pushMemberIds) && r.pushMemberIds.length;
+    }).length;
+
+    const cards = withBirthday.map(function (member) {
+      const next = window.FVLunar ? window.FVLunar.nextBirthday(member) : null;
+      const plan = birthdayPlanFor(member);
+      const recipients = birthdayRecipientsFor(member.id);
+      const planHTML = plan.length
+        ? plan.map(function (row) {
+            return '<span class="rm-chip">' + esc(reminderOffsetLabel(row.offset)) + ' · ' + esc(row.time || '09:00') + '</span>';
+          }).join('')
+        : '<span class="rm-chip is-muted">未设置提醒</span>';
+      const recipientHTML = recipients.length
+        ? recipients.map(function (m) {
+            const unbound = boundIds.length && boundIds.indexOf(m.id) === -1;
+            return '<span class="rm-chip">' + esc(m.name) + (unbound ? '<i>未绑定</i>' : '') + '</span>';
+          }).join('')
+        : '<span class="rm-chip is-muted">所有已绑定推送的家人</span>';
+      const nextText = next
+        ? formatDate(next.date) + ' · ' + (next.daysLeft === 0 ? '今天' : (next.daysLeft > 0 ? '还有 ' + next.daysLeft + ' 天' : '已过'))
+        : '';
+      return '<article class="reminder-manage-card" style="--a:' + member.soft + ';--c:' + member.color + '">' +
+        '<span class="avatar avatar-md" style="--a:' + member.soft + ';--c:' + member.color + '">' + esc(member.initial) + '</span>' +
+        '<div class="rm-main">' +
+          '<div class="rm-title"><strong>' + esc(member.name) + '</strong><small>' + esc(member.relation || '') + ' · ' + esc(memberBirthdayText(member) || '未设置生日') + '</small></div>' +
+          (nextText ? '<div class="rm-next">' + icon('calendar', 11) + esc(nextText) + '</div>' : '') +
+          '<div class="rm-meta"><span class="rm-label">提醒</span>' + planHTML + '</div>' +
+          '<div class="rm-meta"><span class="rm-label">收件人</span>' + recipientHTML + '</div>' +
+        '</div>' +
+        (canManage
+          ? '<button class="btn btn-outline btn-sm" type="button" data-action="edit-birthday-rule" data-member-id="' + esc(member.id) + '">' + icon('edit', 12) + '管理</button>'
+          : '<span class="rm-readonly">仅管理员可改</span>') +
+      '</article>';
+    }).join('');
+
+    const relativeCards = relatives.map(function (relative, index) {
+      const palette = MEMBER_COLORS[index % MEMBER_COLORS.length];
+      const initial = String(relative.name || '亲').slice(0, 1);
+      const next = window.FVLunar ? window.FVLunar.nextBirthday(relative) : null;
+      const plan = Array.isArray(relative.reminderOffsets) && relative.reminderOffsets.length
+        ? relative.reminderOffsets.map(function (offset) {
+            return { offset: offset, time: relative.remindTime || '09:00' };
+          })
+        : (window.FVLunar
+          ? window.FVLunar.reminderPlan()
+          : [{ offset: -7, time: '09:00' }, { offset: -1, time: '09:00' }, { offset: 0, time: '09:00' }]);
+      const recipients = (relative.pushMemberIds || [])
+        .map(function (id) { return members.find(function (m) { return m.id === id; }); })
+        .filter(Boolean);
+      const planHTML = plan.map(function (row) {
+        return '<span class="rm-chip">' + esc(reminderOffsetLabel(row.offset)) + ' · ' + esc(row.time || '09:00') + '</span>';
+      }).join('');
+      const recipientHTML = recipients.length
+        ? recipients.map(function (m) {
+            const unbound = boundIds.length && boundIds.indexOf(m.id) === -1;
+            return '<span class="rm-chip">' + esc(m.name) + (unbound ? '<i>未绑定</i>' : '') + '</span>';
+          }).join('')
+        : '<span class="rm-chip is-muted">所有已绑定推送的家人</span>';
+      const nextText = next
+        ? formatDate(next.date) + ' · ' + (next.daysLeft === 0 ? '今天' : (next.daysLeft > 0 ? '还有 ' + next.daysLeft + ' 天' : '已过'))
+        : '';
+      const followedByMe = !!myMemberId && (relative.pushMemberIds || []).indexOf(myMemberId) !== -1;
+      const followChip = myMemberId
+        ? '<span class="rm-chip ' + (followedByMe ? 'is-self' : 'is-muted') + '">' + (followedByMe ? '我关注' : '我未关注') + '</span>'
+        : '';
+      return '<article class="reminder-manage-card" style="--a:' + palette.soft + ';--c:' + palette.color + '">' +
+        '<span class="avatar avatar-md" style="--a:' + palette.soft + ';--c:' + palette.color + '">' + esc(initial) + '</span>' +
+        '<div class="rm-main">' +
+          '<div class="rm-title"><strong>' + esc(relative.name) + '</strong><span class="rm-chip is-relative">亲人 · 仅生日提醒</span>' + followChip + '<small>' + esc(relative.relation || '亲人') + ' · ' + esc(memberBirthdayText(relative) || '') + '</small></div>' +
+          (nextText ? '<div class="rm-next">' + icon('calendar', 11) + esc(nextText) + '</div>' : '') +
+          '<div class="rm-meta"><span class="rm-label">提醒</span>' + planHTML + '</div>' +
+          '<div class="rm-meta"><span class="rm-label">收件人</span>' + recipientHTML + '</div>' +
+        '</div>' +
+        '<span class="rm-actions">' +
+          (canManage
+            ? '<button class="btn btn-ghost btn-sm" type="button" data-action="edit-relative" data-relative-id="' + esc(relative.id) + '">' + icon('edit', 12) + '编辑</button>'
+            : '') +
+          (canFollow
+            ? '<button class="btn btn-outline btn-sm" type="button" data-action="edit-relative-rule" data-relative-id="' + esc(relative.id) + '">' + icon('users', 12) + '关注设置</button>'
+            : '<span class="rm-readonly">登录后可设置</span>') +
+        '</span>' +
+      '</article>';
+    }).join('');
+
+    const boundText = !canManage
+      ? '仅管理员可见'
+      : state.pushBoundMemberIds === null
+        ? '读取中…'
+        : (boundIds.length
+          ? boundIds.map(function (id) {
+              const m = members.find(function (x) { return x.id === id; });
+              return m ? m.name : '';
+            }).filter(Boolean).join('、')
+          : '暂无');
+
+    return '<div class="page-head">' +
+        '<div class="page-title-block">' +
+          '<div class="page-eyebrow">REMINDERS · KEPT IN STEP</div>' +
+          '<h1 class="page-title">提醒管理 <em>/</em> 生日、收件人和推送</h1>' +
+          '<p class="page-sub">小家庭的生日全员提醒；亲人的生日只提醒关注她的家人。默认提前 7 天、1 天和当天 09:00。</p>' +
+        '</div>' +
+        '<div class="page-actions">' +
+          (canManage ? '<button class="btn btn-outline" type="button" data-action="push-settings">' + icon('key', 14) + '微信推送</button>' : '') +
+          '<button class="btn btn-primary" type="button" data-action="reminder-center">' + icon('bell', 14) + '提醒中心</button>' +
+        '</div>' +
+      '</div>' +
+      '<section class="section reminder-page">' +
+        '<div class="reminder-summary">' +
+          '<div class="reminder-summary-card"><small>小家庭</small><strong>' + household.length + '</strong><span>亲人 ' + relatives.length + ' 位 · 仅生日提醒</span></div>' +
+          '<div class="reminder-summary-card"><small>已绑定微信推送</small><strong>' + (canManage ? boundIds.length : '—') + '</strong><span>' + esc(boundText) + '</span></div>' +
+          '<div class="reminder-summary-card"><small>单独配置收件人</small><strong>' + configuredCount + '</strong><span>位亲人的生日</span></div>' +
+        '</div>' +
+        '<div class="section-head"><div class="section-title-wrap"><div class="section-eyebrow">BIRTHDAYS</div><h2 class="section-title">生日提醒</h2></div></div>' +
+        (withBirthday.length
+          ? '<div class="reminder-manage-list">' + cards + '</div>'
+          : '<div class="health-empty">还没有成员设置生日。</div>') +
+      '</section>' +
+      '<section class="section">' +
+        '<div class="section-head"><div class="section-title-wrap"><div class="section-eyebrow">RELATIVES</div><h2 class="section-title">亲人 <span class="section-count">仅生日提醒 · 不占家庭名额</span></h2></div>' +
+          (canManage ? '<button class="btn btn-primary btn-sm" type="button" data-action="add-relative">' + icon('plus', 14) + '添加亲人</button>' : '') +
+        '</div>' +
+        (relativeCards
+          ? '<div class="reminder-manage-list">' + relativeCards + '</div>'
+          : '<div class="health-empty">还没有添加亲人。亲人只用于生日提醒，不算家庭成员。</div>') +
+      '</section>' +
+      '<section class="section">' +
+        '<div class="section-head"><div class="section-title-wrap"><div class="section-eyebrow">MORE</div><h2 class="section-title">其它提醒</h2></div></div>' +
+        '<div class="reminder-links">' +
+          '<button class="reminder-link" type="button" data-view="growth"><span>' + icon('shield', 16) + '</span><strong>疫苗与儿保</strong><small>提前 1 周 / 已到期每天提醒</small></button>' +
+          '<button class="reminder-link" type="button" data-view="notes"><span>' + icon('note', 16) + '</span><strong>记事本</strong><small>笔记提醒与逾期补推</small></button>' +
+          '<button class="reminder-link" type="button" data-view="library"><span>' + icon('clock', 16) + '</span><strong>资料到期</strong><small>提前 30 天 / 1 天 / 当天</small></button>' +
+        '</div>' +
+      '</section>';
+  }
+
+  function openBirthdayRuleEditor(memberId) {
+    if (!(window.FVCloud && window.FVCloud.isReady())) {
+      showToast('登录后才能修改提醒', 'warn');
+      return;
+    }
+    if (!(typeof window.FVCloud.canManageMembers === 'function' && window.FVCloud.canManageMembers())) {
+      showToast('只有家庭管理员可以修改提醒', 'warn');
+      return;
+    }
+    const member = members.find(function (m) { return m.id === memberId; });
+    if (!member) return;
+
+    const plan = birthdayPlanFor(member);
+    const activeOffsets = plan.map(function (row) { return Number(row.offset); });
+    const extraOffsets = activeOffsets.filter(function (offset) {
+      return REMINDER_OFFSET_PRESETS.indexOf(offset) === -1;
+    });
+    const offsets = REMINDER_OFFSET_PRESETS.concat(extraOffsets)
+      .sort(function (a, b) { return a - b; });
+    const time = plan.length ? String(plan[0].time || '09:00').slice(0, 5) : '09:00';
+
+    state.reminderEdit = { memberId: memberId };
+    state.reminderBusy = false;
+
+    const offsetHTML = offsets.map(function (offset) {
+      const checked = activeOffsets.indexOf(offset) !== -1;
+      return '<label class="reminder-offset-option"><input type="checkbox" data-reminder-offset="' + offset + '"' + (checked ? ' checked' : '') + ' />' +
+        esc(reminderOffsetLabel(offset)) + '</label>';
+    }).join('');
+
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal reminder-rule-modal" role="dialog" aria-modal="true" aria-label="管理生日提醒">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">BIRTHDAY · ' + esc(member.name) + '</div>' +
+            '<h2 class="modal-title">管理生日提醒</h2>' +
+            '<p class="modal-sub">' + esc(memberBirthdayText(member) || '') + ' · 小家庭的生日提醒会发给所有已绑定推送的家人。</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<div class="form-section-title">' + icon('clock', 12) + '提醒时间</div>' +
+            '<div class="reminder-offset-grid">' + offsetHTML + '</div>' +
+            '<label class="field reminder-time-field"><span>发送时间</span>' +
+              '<input class="input" type="time" id="reminderTime" value="' + esc(time) + '" />' +
+            '</label>' +
+          '</div>' +
+          '<footer class="modal-foot">' +
+            '<span class="foot-note">修改后立即生效</span>' +
+            '<button class="btn btn-ghost" type="button" data-action="close-layer">取消</button>' +
+            '<button class="btn btn-primary" type="button" data-action="birthday-rule-save">保存</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true,
+      '#reminderTime'
+    );
+  }
+
+  function openRelativeRuleEditor(relativeId) {
+    if (!(window.FVCloud && window.FVCloud.isReady())) {
+      showToast('登录后才能管理关注', 'warn');
+      return;
+    }
+    const relative = relatives.find(function (r) { return r.id === relativeId; });
+    if (!relative) return;
+    const chosen = (relative.pushMemberIds || []).map(String);
+    state.relativeEdit = { relativeId: relativeId };
+    state.relativeBusy = false;
+    const plan = window.FVLunar
+      ? window.FVLunar.reminderPlan()
+      : [{ offset: -7, time: '09:00' }, { offset: -1, time: '09:00' }, { offset: 0, time: '09:00' }];
+    const planHTML = plan.map(function (row) {
+      return '<span class="rm-chip">' + esc(reminderOffsetLabel(row.offset)) + ' · ' + esc(row.time || '09:00') + '</span>';
+    }).join('');
+    const recipientHTML = householdMembers().map(function (m) {
+      const checked = chosen.indexOf(m.id) !== -1;
+      return '<label class="reminder-recipient-option"><input type="checkbox" data-reminder-recipient="' + esc(m.id) + '"' + (checked ? ' checked' : '') + ' />' +
+        '<span class="avatar avatar-sm" style="--a:' + m.soft + ';--c:' + m.color + '">' + esc(m.initial) + '</span>' +
+        '<span>' + esc(m.name) + '</span></label>';
+    }).join('');
+
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal reminder-rule-modal" role="dialog" aria-modal="true" aria-label="管理亲人生日提醒">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">RELATIVE · ' + esc(relative.name) + '</div>' +
+            '<h2 class="modal-title">亲人关注设置</h2>' +
+            '<p class="modal-sub">' + esc(memberBirthdayText(relative) || '') + ' · 勾选关注这位亲人的家人，只有勾选的人会收到生日提醒。</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<div class="form-section-title">' + icon('clock', 12) + '提醒时间</div>' +
+            '<div class="reminder-offset-grid">' + planHTML + '</div>' +
+            '<div class="form-section-title">' + icon('users', 12) + '收件人</div>' +
+            '<p class="field-hint">勾选自己或想一起关注的家人；不勾选任何家人时，发给所有已绑定微信推送的家人。</p>' +
+            '<div class="reminder-recipient-grid">' + recipientHTML + '</div>' +
+          '</div>' +
+          '<footer class="modal-foot">' +
+            '<span class="foot-note">修改后立即生效</span>' +
+            '<button class="btn btn-ghost" type="button" data-action="close-layer">取消</button>' +
+            '<button class="btn btn-primary" type="button" data-action="relative-rule-save">保存</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true
+    );
+  }
+
+  function openRelativeEditor(relativeId) {
+    if (!(window.FVCloud && window.FVCloud.isReady())) {
+      showToast('登录后才能管理亲人', 'warn');
+      return;
+    }
+    if (!(typeof window.FVCloud.canManageMembers === 'function' && window.FVCloud.canManageMembers())) {
+      showToast('只有家庭管理员可以编辑亲人', 'warn');
+      return;
+    }
+    const relative = relativeId
+      ? relatives.find(function (r) { return r.id === relativeId; })
+      : null;
+    state.relativeCalendar = relative ? relative.birthdayCalendar : 'lunar';
+    state.relativeFormId = relative ? relative.id : null;
+    state.relativeBusy = false;
+
+    const calendar = state.relativeCalendar;
+    const birth = relative ? String(relative.birthday || '').split('-').map(Number) : [];
+    const nowYear = new Date().getFullYear();
+    const defaultYear = birth[0] || 1990;
+    let yearOptions = '';
+    for (let y = nowYear; y >= 1900; y -= 1) {
+      yearOptions += '<option value="' + y + '"' + (y === defaultYear ? ' selected' : '') + '>' + y + ' 年</option>';
+    }
+    const monthOptions = Array.from({ length: 12 }, function (_, i) {
+      const month = i + 1;
+      const label = window.FVLunar ? window.FVLunar.formatLunarMonth(month) : month + ' 月';
+      return '<option value="' + month + '"' + (birth[1] === month ? ' selected' : '') + '>' + label + '</option>';
+    }).join('');
+    const dayOptions = Array.from({ length: 30 }, function (_, i) {
+      const day = i + 1;
+      const label = window.FVLunar ? window.FVLunar.formatLunarDay(day) : day;
+      return '<option value="' + day + '"' + (birth[2] === day ? ' selected' : '') + '>' + label + '</option>';
+    }).join('');
+    const offsets = relative && Array.isArray(relative.reminderOffsets) && relative.reminderOffsets.length
+      ? relative.reminderOffsets.map(Number)
+      : [-7, -1, 0];
+    const offsetHTML = REMINDER_OFFSET_PRESETS.map(function (offset) {
+      return '<label class="reminder-offset-option"><input type="checkbox" data-relative-offset="' + offset + '"' + (offsets.indexOf(offset) !== -1 ? ' checked' : '') + ' />' +
+        esc(reminderOffsetLabel(offset)) + '</label>';
+    }).join('');
+    const chosen = relative ? (relative.pushMemberIds || []).map(String) : [];
+    const recipientHTML = householdMembers().map(function (m) {
+      return '<label class="reminder-recipient-option"><input type="checkbox" data-reminder-recipient="' + esc(m.id) + '"' + (chosen.indexOf(m.id) !== -1 ? ' checked' : '') + ' />' +
+        '<span class="avatar avatar-sm" style="--a:' + m.soft + ';--c:' + m.color + '">' + esc(m.initial) + '</span>' +
+        '<span>' + esc(m.name) + '</span></label>';
+    }).join('');
+    const gregorianValue = relative && calendar === 'gregorian' ? relative.birthday : '';
+
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal reminder-rule-modal" role="dialog" aria-modal="true" aria-label="' + (relative ? '编辑亲人' : '添加亲人') + '">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">' + (relative ? 'EDIT RELATIVE' : 'ADD RELATIVE') + '</div>' +
+            '<h2 class="modal-title">' + (relative ? '编辑亲人' : '添加亲人') + '</h2>' +
+            '<p class="modal-sub">亲人只用于生日提醒，不会出现在家庭成员和资料归属里。</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<div class="form-grid">' +
+              '<label class="field"><span>姓名</span><input class="input" id="relativeName" type="text" maxlength="40" value="' + esc(relative ? relative.name : '') + '" placeholder="例如：宋佩" /></label>' +
+              '<label class="field"><span>关系</span><input class="input" id="relativeRelation" type="text" maxlength="30" value="' + esc(relative ? relative.relation : '') + '" placeholder="例如：姐姐 / 外婆" /></label>' +
+              '<div class="field field-span-2"><span>生日</span>' +
+                '<div class="birthday-calendar-seg" role="tablist" aria-label="生日历法">' +
+                  '<button type="button" data-action="relative-calendar" data-calendar="gregorian" role="tab" aria-selected="' + (calendar === 'gregorian') + '" class="' + (calendar === 'gregorian' ? 'is-active' : '') + '">公历</button>' +
+                  '<button type="button" data-action="relative-calendar" data-calendar="lunar" role="tab" aria-selected="' + (calendar === 'lunar') + '" class="' + (calendar === 'lunar' ? 'is-active' : '') + '">农历</button>' +
+                '</div>' +
+                '<div class="birthday-wrap" id="relativeGregorianWrap"' + (calendar === 'gregorian' ? '' : ' hidden') + '>' +
+                  '<input class="input" id="relativeBirthday" type="date" value="' + esc(gregorianValue) + '" />' +
+                '</div>' +
+                '<div class="birthday-lunar" id="relativeLunarWrap"' + (calendar === 'lunar' ? '' : ' hidden') + '>' +
+                  '<select class="select-input" id="relativeLunarYear" aria-label="农历年">' + yearOptions + '</select>' +
+                  '<select class="select-input" id="relativeLunarMonth" aria-label="农历月">' + monthOptions + '</select>' +
+                  '<select class="select-input" id="relativeLunarDay" aria-label="农历日">' + dayOptions + '</select>' +
+                  '<label class="lunar-leap"><input type="checkbox" id="relativeLunarLeap"' + (relative && relative.birthdayIsLeap ? ' checked' : '') + ' /> 闰月</label>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="form-section-title">' + icon('clock', 12) + '提醒时间</div>' +
+            '<div class="reminder-offset-grid">' + offsetHTML + '</div>' +
+            '<label class="field reminder-time-field"><span>发送时间</span>' +
+              '<input class="input" type="time" id="relativeRemindTime" value="' + esc(relative && relative.remindTime ? relative.remindTime : '09:00') + '" />' +
+            '</label>' +
+            '<div class="form-section-title">' + icon('users', 12) + '生日提醒发给</div>' +
+            '<p class="field-hint">只勾选关注这位亲人的家人；不勾选时发给所有已绑定微信推送的家人。</p>' +
+            '<div class="reminder-recipient-grid">' + recipientHTML + '</div>' +
+          '</div>' +
+          '<footer class="modal-foot">' +
+            (relative ? '<button class="btn btn-ghost member-delete" type="button" data-action="relative-delete">删除亲人</button>' : '') +
+            '<button class="btn btn-ghost" type="button" data-action="close-layer">取消</button>' +
+            '<button class="btn btn-primary" type="button" data-action="relative-add-save">' + (relative ? '保存修改' : '保存') + '</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true,
+      '#relativeName'
+    );
+  }
+
   function pushSettingsHTML(bindings) {
     const byMember = {};
     (bindings || []).forEach(function (binding) {
       byMember[binding.member_id] = binding;
     });
-    const rows = members
+    const rows = householdMembers()
       .filter(function (m) { return m.role !== 'shared'; })
       .map(function (m) {
         const binding = byMember[m.id];
@@ -3217,7 +4782,7 @@
         '<header class="modal-head">' +
           '<div class="modal-head-kicker">WECHAT PUSH</div>' +
           '<h2 class="modal-title" id="pushSettingsTitle">微信推送设置</h2>' +
-          '<p class="modal-sub">给每位家人配置 Server酱 SendKey。笔记只发给创建者；生日和到期提醒发给所有已开启的成员。</p>' +
+          '<p class="modal-sub">给小家庭的 ' + householdMembers().length + ' 位家人配置 Server酱 SendKey。亲人只参与生日提醒，不需要绑定。</p>' +
         '</header>' +
         '<div class="modal-body">' +
           '<div class="push-member-list">' + rows + '</div>' +
@@ -3282,8 +4847,10 @@
       });
     });
     chain.then(function () {
+      state.pushBoundMemberIds = null;
       closeLayer(false);
       showToast('推送配置已保存', 'success');
+      if (state.view === 'reminders') render();
     }).catch(function (err) {
       if (btn) {
         btn.disabled = false;
@@ -3291,6 +4858,219 @@
       }
       showToast(cloudError(err), 'error');
     });
+  }
+
+  function openCreateMemberAccount(memberId) {
+    const member = members.find(function (m) { return m.id === memberId; });
+    if (!member) return;
+    if (member.linkedUserId) {
+      showToast('这位成员已经有登录账号了', 'warn');
+      return;
+    }
+    const callerRole = (DATA.currentUser && DATA.currentUser.roleKey) || '';
+    if (callerRole !== 'owner' && callerRole !== 'admin') {
+      showToast('只有家庭管理员可以创建账号', 'warn');
+      return;
+    }
+    state.accountCreate = { memberId: memberId };
+    state.accountCreateBusy = false;
+    const adminOption = '<option value="admin"' + (callerRole === 'owner' ? '' : ' disabled') + '>管理员</option>';
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal reminder-rule-modal" role="dialog" aria-modal="true" aria-label="创建登录账号">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">ACCOUNT · ' + esc(member.name) + '</div>' +
+            '<h2 class="modal-title">创建登录账号</h2>' +
+            '<p class="modal-sub">用手机号作为账号，对方登录后会自动加入家庭并绑定为「' + esc(member.name) + '」，不需要邀请链接。</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<div class="form-grid">' +
+              '<label class="field"><span>手机号</span><input class="input" id="newAccountPhone" type="tel" inputmode="tel" maxlength="20" placeholder="例如：13800138000" /></label>' +
+              '<label class="field"><span>初始密码</span><input class="input" id="newAccountPassword" type="password" autocomplete="new-password" minlength="6" placeholder="至少 6 位" /></label>' +
+              '<label class="field"><span>角色</span><select class="select-input" id="newAccountRole">' +
+                '<option value="member" selected>成员</option>' +
+                '<option value="viewer">只读成员</option>' +
+                adminOption +
+              '</select></label>' +
+            '</div>' +
+            '<p class="field-hint">不会发送短信；对方在登录页输入这个手机号和密码即可。忘记密码由管理员重置。</p>' +
+          '</div>' +
+          '<footer class="modal-foot">' +
+            '<button class="btn btn-ghost" type="button" data-action="close-layer">取消</button>' +
+            '<button class="btn btn-primary" type="button" data-action="create-member-account-save">创建账号</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true,
+      '#newAccountPhone'
+    );
+  }
+
+  function openRoleEditor(memberId) {
+    const member = members.find(function (m) { return m.id === memberId; });
+    if (!member || !member.linkedUserId) {
+      showToast('这位成员还没有登录账号', 'warn');
+      return;
+    }
+    const callerRole = (DATA.currentUser && DATA.currentUser.roleKey) || '';
+    if (callerRole !== 'owner' && callerRole !== 'admin') {
+      showToast('只有家庭管理员可以调整角色', 'warn');
+      return;
+    }
+    if (member.role === 'owner') {
+      showToast('家庭创建者的角色不能修改', 'warn');
+      return;
+    }
+    if (callerRole === 'admin' && member.role === 'admin') {
+      showToast('只有家庭创建者可以调整管理员', 'warn');
+      return;
+    }
+    const role = member.role || 'member';
+    state.roleEdit = { memberId: memberId };
+    state.roleBusy = false;
+    const options = [
+      { key: 'admin', label: '管理员', desc: '管理成员、资料、推送和提醒' },
+      { key: 'member', label: '成员', desc: '添加资料和笔记，修改自己创建的' },
+      { key: 'viewer', label: '只读成员', desc: '只能查看，不能新增或修改' }
+    ];
+    const optionsHTML = options.map(function (item) {
+      const disabled = item.key === 'admin' && callerRole !== 'owner';
+      return '<label class="role-option' + (disabled ? ' is-disabled' : '') + '">' +
+        '<input type="radio" name="memberRole" value="' + item.key + '"' + (role === item.key ? ' checked' : '') + (disabled ? ' disabled' : '') + ' />' +
+        '<span><strong>' + esc(item.label) + '</strong><small>' + esc(item.desc) + '</small></span>' +
+      '</label>';
+    }).join('');
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal role-modal" role="dialog" aria-modal="true" aria-label="成员角色">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">MEMBER ROLE · ' + esc(member.name) + '</div>' +
+            '<h2 class="modal-title">设置成员角色</h2>' +
+            '<p class="modal-sub">' + (callerRole === 'owner' ? '家庭创建者可以调整所有成员和管理员。' : '管理员可以调整普通成员；管理员的授予与撤销只有家庭创建者能做。') + '</p>' +
+          '</header>' +
+          '<div class="modal-body"><div class="role-options">' + optionsHTML + '</div></div>' +
+          '<footer class="modal-foot">' +
+            '<button class="btn btn-ghost" type="button" data-action="close-layer">取消</button>' +
+            '<button class="btn btn-primary" type="button" data-action="member-role-save">保存</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true
+    );
+  }
+
+  async function openFamilySwitcher() {
+    if (!(window.FVCloud && window.FVCloud.isReady())) {
+      showToast('登录后才能切换家庭', 'warn');
+      return;
+    }
+    showToast('正在读取家庭列表…', 'default');
+    try {
+      const families = await window.FVCloud.listFamilies();
+      const currentId = DATA.currentUser && DATA.currentUser.familyId;
+      const rows = families.map(function (family) {
+        const active = family.id === currentId;
+        return '<button class="family-switch-row' + (active ? ' is-active' : '') + '" type="button" data-action="switch-family" data-family-id="' + esc(family.id) + '">' +
+          '<span class="family-switch-mark">' + icon('users', 15) + '</span>' +
+          '<span><strong>' + esc(family.name) + '</strong><small>' + esc(ROLE[family.role] || family.role) + (active ? ' · 当前' : '') + '</small></span>' +
+        '</button>';
+      }).join('');
+      setLayer(
+        '<div class="modal-backdrop" data-action="backdrop-close">' +
+          '<section class="modal family-switch-modal" role="dialog" aria-modal="true" aria-label="切换家庭">' +
+            '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+            '<header class="modal-head">' +
+              '<div class="modal-head-kicker">FAMILIES</div>' +
+              '<h2 class="modal-title">切换家庭</h2>' +
+              '<p class="modal-sub">你加入的家庭都在这里；切换后会加载对应的成员和资料。</p>' +
+            '</header>' +
+            '<div class="modal-body">' +
+              '<div class="family-switch-list">' + (rows || '<div class="health-empty">还没有加入任何家庭。</div>') + '</div>' +
+              '<div class="form-section-title">' + icon('plus', 12) + '创建新家庭</div>' +
+              '<div class="family-create-row">' +
+                '<input class="input" id="newFamilyName" type="text" maxlength="60" placeholder="例如：南沙小家" />' +
+                '<button class="btn btn-primary btn-sm" type="button" data-action="create-family">创建</button>' +
+              '</div>' +
+              '<p class="field-hint">创建后你会成为新家庭的管理员，并自动切换过去。</p>' +
+            '</div>' +
+          '</section>' +
+        '</div>',
+        true,
+        '#newFamilyName'
+      );
+    } catch (err) {
+      console.error('[家序] 读取家庭列表失败：', err);
+      showToast(cloudError(err), 'error');
+    }
+  }
+
+  function openAccountSettings() {
+    if (!(window.FVCloud && window.FVCloud.isReady())) {
+      setLayer(
+        '<div class="modal-backdrop" data-action="backdrop-close">' +
+          '<section class="modal" role="dialog" aria-modal="true" aria-label="账户设置">' +
+            '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+            '<header class="modal-head">' +
+              '<div class="modal-head-kicker">ACCOUNT</div>' +
+              '<h2 class="modal-title">账户设置</h2>' +
+              '<p class="modal-sub">当前未登录，登录后可以修改显示名和密码。</p>' +
+            '</header>' +
+            '<footer class="modal-foot">' +
+              '<button class="btn btn-ghost" type="button" data-action="close-layer">取消</button>' +
+              '<button class="btn btn-primary" type="button" data-cloud-openauth>登录</button>' +
+            '</footer>' +
+          '</section>' +
+        '</div>',
+        true
+      );
+      return;
+    }
+    const user = DATA.currentUser || {};
+    const family = DATA.family || {};
+    const avatar = '<span class="avatar avatar-lg" style="--a:' + (user.soft || '#DCE9DF') + ';--c:' + (user.color || '#36624F') + '">' + esc(user.initial || '家') + '</span>';
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal account-settings" role="dialog" aria-modal="true" aria-label="账户设置">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">ACCOUNT</div>' +
+            '<h2 class="modal-title">账户设置</h2>' +
+            '<p class="modal-sub">管理显示名和登录密码。</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<div class="account-profile">' + avatar +
+              '<div><strong>' + esc(user.name || '') + '</strong><small>' + esc(user.role || '') + ' · ' + esc(family.name || '家庭空间') + '</small>' +
+              '<span class="account-email">' + icon('key', 11) + esc(loginIdentifier(user.email) || '') + '</span></div>' +
+            '</div>' +
+            '<section class="account-section">' +
+              '<div class="account-section-head"><strong>显示名</strong><small>显示在家庭成员和操作记录里</small></div>' +
+              '<div class="account-row">' +
+                '<input class="input" id="accountName" type="text" maxlength="40" value="' + esc(user.name || '') + '" placeholder="例如：巍" />' +
+                '<button class="btn btn-primary btn-sm" type="button" data-action="account-name-save">保存</button>' +
+              '</div>' +
+            '</section>' +
+            '<section class="account-section">' +
+              '<div class="account-section-head"><strong>修改密码</strong><small>至少 6 位，修改后立即生效</small></div>' +
+              '<div class="account-password-grid">' +
+                '<input class="input" id="accountPassword" type="password" autocomplete="new-password" placeholder="新密码" />' +
+                '<input class="input" id="accountPassword2" type="password" autocomplete="new-password" placeholder="确认新密码" />' +
+              '</div>' +
+              '<div class="account-actions">' +
+                '<button class="btn btn-outline btn-sm" type="button" data-action="account-password-save">更新密码</button>' +
+              '</div>' +
+            '</section>' +
+          '</div>' +
+          '<footer class="modal-foot account-foot">' +
+            '<button class="account-signout" type="button" data-cloud-signout>' + icon('logout', 14) + '退出登录</button>' +
+            '<button class="btn btn-primary" type="button" data-action="close-layer">关闭</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true,
+      '#accountName'
+    );
   }
 
   function openProfile() {
@@ -3308,10 +5088,11 @@
           ((window.FVCloud && window.FVCloud.isReady() && typeof window.FVCloud.canManageMembers === 'function' && window.FVCloud.canManageMembers())
             ? '<button class="profile-menu-item" type="button" data-action="push-settings">' + icon('key', 15) + '微信推送</button>'
             : '') +
-          '<button class="profile-menu-item" type="button" data-action="demo-link" data-context="账户设置">' + icon('settings', 15) + '账户设置</button>' +
+          '<button class="profile-menu-item" type="button" data-view="reminders">' + icon('bell', 15) + '提醒管理</button>' +
+          '<button class="profile-menu-item" type="button" data-action="account-settings">' + icon('settings', 15) + '账户设置</button>' +
           (window.FVCloud && window.FVCloud.isReady()
             ? '<button class="profile-menu-item is-danger" type="button" data-cloud-signout>' + icon('logout', 15) + '退出登录</button>'
-            : '<button class="profile-menu-item" type="button" data-cloud-openauth>' + icon('key', 15) + '登录 / 注册</button>') +
+            : '<button class="profile-menu-item" type="button" data-cloud-openauth>' + icon('key', 15) + '登录</button>') +
         '</div>' +
       '</section>',
       false
@@ -3321,11 +5102,394 @@
   /* ---------- Add modal ---------- */
 
   function openAdd(mode, preset) {
+    if (window.FVCloud && window.FVCloud.isReady() && state.familyToggles && state.familyToggles.memberAdd === false) {
+      const canManage = typeof window.FVCloud.canManageMembers === 'function' && window.FVCloud.canManageMembers();
+      if (!canManage) {
+        showToast('管理员已关闭「成员可添加资料」', 'warn');
+        return;
+      }
+    }
     state.addMode = mode || 'link';
     state.addPreset = preset || {};
-    state.addFile = null;
+    state.addFiles = (preset && preset.file)
+      ? [preset.file]
+      : ((preset && preset.files) || []);
+    state.addFile = state.addFiles[0] || null;
     state.addBusy = false;
     showAddModal();
+  }
+
+  function baseFileName(name) {
+    return String(name || '').replace(/\.[^.]+$/, '').slice(0, 80);
+  }
+
+  function addFilesToState(files) {
+    if (!files || !files.length) return;
+    state.addFiles = state.addFiles || [];
+    Array.from(files).forEach(function (file) {
+      const exists = state.addFiles.some(function (f) {
+        return f.name === file.name && f.size === file.size;
+      });
+      if (!exists) state.addFiles.push(file);
+    });
+    updateFileHost();
+    if (state.addFiles.length === 1) {
+      const titleInput = $('#addTitle', overlayRoot);
+      if (titleInput && !titleInput.value.trim()) {
+        titleInput.value = baseFileName(state.addFiles[0].name);
+      }
+    }
+  }
+
+  function openSmartOcr() {
+    if (!(window.FVCloud && window.FVCloud.isReady())) {
+      showToast('请先登录后再使用智能识别', 'warn');
+      return;
+    }
+    state.ocrFiles = [];
+    state.ocrPreset = null;
+    state.ocrMode = 'table';
+    state.ocrBusy = false;
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal ocr-modal" role="dialog" aria-modal="true" aria-label="智能识别">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">SMART RECOGNITION</div>' +
+            '<h2 class="modal-title">粘贴截图或文字，自动识别</h2>' +
+            '<p class="modal-sub">先复制一张截图或一段文字，点下面的区域按 Ctrl+V 粘贴；识别后勾选要填入的字段，确认后自动填到添加资料表单。</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<div class="ocr-paste-zone" id="ocrPasteZone" tabindex="0">' +
+              '<span class="ocr-paste-icon">' + icon('image', 22) + '</span>' +
+              '<strong>按 Ctrl+V 粘贴截图或文字</strong>' +
+              '<small>支持一次粘贴/选择多张图片，识别后合并文字</small>' +
+              '<div class="ocr-paste-actions">' +
+                '<button class="btn btn-outline btn-sm" type="button" data-action="ocr-paste">粘贴内容</button>' +
+                '<label class="btn btn-ghost btn-sm" for="ocrFile">选择图片</label>' +
+                '<input id="ocrFile" type="file" accept="image/*" multiple hidden />' +
+              '</div>' +
+            '</div>' +
+            '<div class="ocr-preview" id="ocrPreview" hidden></div>' +
+            '<div class="ocr-mode">' +
+              '<button class="ocr-mode-btn is-active" type="button" data-action="ocr-mode" data-mode="table">表格识别</button>' +
+              '<button class="ocr-mode-btn" type="button" data-action="ocr-mode" data-mode="general">通用文字</button>' +
+            '</div>' +
+            '<div class="ocr-actions">' +
+              '<button class="btn btn-primary" type="button" data-action="ocr-run" id="ocrRunBtn" disabled>' + icon('search', 14) + '开始识别</button>' +
+            '</div>' +
+            '<div class="ocr-result" id="ocrResult" hidden>' +
+              '<label class="field"><span>识别文字（可编辑）</span><textarea class="textarea" id="ocrText" rows="5"></textarea></label>' +
+              '<div class="ocr-fields" id="ocrFields"></div>' +
+              '<button class="btn btn-primary btn-block" type="button" data-action="ocr-use">确认并填入</button>' +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+      '</div>',
+      true
+    );
+    const zone = $('#ocrPasteZone', overlayRoot);
+    if (zone) zone.focus();
+    const modal = $('.ocr-modal', overlayRoot);
+    if (modal) modal.addEventListener('paste', handleOcrPaste);
+  }
+
+  function handleOcrPaste(event) {
+    const clipboard = event.clipboardData;
+    if (!clipboard) return;
+    const items = clipboard.items;
+    const files = [];
+    if (items) {
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        if (item.type && item.type.indexOf('image/') === 0) {
+          const file = item.getAsFile();
+          if (file) files.push(file);
+        }
+      }
+    }
+    if (files.length) {
+      event.preventDefault();
+      addOcrFiles(files);
+      runOcr();
+      return;
+    }
+    const text = clipboard.getData('text/plain');
+    if (text && text.trim()) {
+      event.preventDefault();
+      applyOcrText(text.trim());
+    }
+  }
+
+  function applyOcrText(text) {
+    state.ocrPreset = parseOcrPreset(text);
+    const textarea = $('#ocrText', overlayRoot);
+    const result = $('#ocrResult', overlayRoot);
+    if (textarea) textarea.value = text;
+    renderOcrFields(state.ocrPreset);
+    if (result) result.hidden = false;
+  }
+
+  async function pasteOcrContent() {
+    try {
+      if (navigator.clipboard && navigator.clipboard.read) {
+        const items = await navigator.clipboard.read();
+        const files = [];
+        for (const item of items) {
+          const type = item.types.find(function (t) { return t.indexOf('image/') === 0; });
+          if (type) {
+            const blob = await item.getType(type);
+            files.push(new File([blob], 'clipboard-' + (files.length + 1) + '.png', { type: type }));
+          }
+        }
+        if (files.length) {
+          addOcrFiles(files);
+          runOcr();
+          return;
+        }
+      }
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const text = await navigator.clipboard.readText();
+        if (text && text.trim()) {
+          applyOcrText(text.trim());
+          return;
+        }
+      }
+      showToast('剪贴板里没有图片或文字', 'warn');
+    } catch (err) {
+      showToast('读取剪贴板失败，请按 Ctrl+V 粘贴', 'warn');
+    }
+  }
+
+  function renderOcrFields(preset) {
+    const host = $('#ocrFields', overlayRoot);
+    if (!host) return;
+    const catOptions = categories.map(function (c) {
+      return '<option value="' + esc(c.id) + '"' + (c.id === preset.categoryId ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    }).join('');
+    host.innerHTML =
+      '<label class="ocr-check"><input type="checkbox" data-ocr-field="title" checked /><span>标题</span><input class="input" id="ocrFieldTitle" value="' + esc(preset.title || '') + '" /></label>' +
+      '<label class="ocr-check"><input type="checkbox" data-ocr-field="category" checked /><span>分类</span><select class="select-input" id="ocrFieldCategory">' + catOptions + '</select></label>' +
+      '<label class="ocr-check"><input type="checkbox" data-ocr-field="expiry"' + (preset.expiry ? ' checked' : '') + ' /><span>有效期</span><input class="input" type="date" id="ocrFieldExpiry" value="' + esc(preset.expiry || '') + '" /></label>' +
+      '<label class="ocr-check"><input type="checkbox" data-ocr-field="tags" checked /><span>标签</span><input class="input" id="ocrFieldTags" value="' + esc((preset.tags || []).join('，')) + '" /></label>' +
+      (preset.url ? '<label class="ocr-check"><input type="checkbox" data-ocr-field="url" checked /><span>网盘链接</span><input class="input" id="ocrFieldUrl" value="' + esc(preset.url) + '" /></label>' : '') +
+      (preset.code ? '<label class="ocr-check"><input type="checkbox" data-ocr-field="code" checked /><span>提取码</span><input class="input" id="ocrFieldCode" value="' + esc(preset.code) + '" /></label>' : '') +
+      '<label class="ocr-check"><input type="checkbox" data-ocr-field="description" checked /><span>备注</span><textarea class="textarea" id="ocrFieldDesc">' + esc(preset.description || '') + '</textarea></label>';
+  }
+
+  function buildOcrPresetFromFields() {
+    const preset = {};
+    const checked = function (name) {
+      const box = $('[data-ocr-field="' + name + '"]', overlayRoot);
+      return !!(box && box.checked);
+    };
+    if (checked('title')) preset.title = ($('#ocrFieldTitle', overlayRoot) || {}).value || '';
+    if (checked('category')) preset.categoryId = ($('#ocrFieldCategory', overlayRoot) || {}).value || undefined;
+    if (checked('expiry')) preset.expiry = ($('#ocrFieldExpiry', overlayRoot) || {}).value || null;
+    if (checked('tags')) preset.tags = String(($('#ocrFieldTags', overlayRoot) || {}).value || '').split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (checked('url')) preset.url = ($('#ocrFieldUrl', overlayRoot) || {}).value || '';
+    if (checked('code')) preset.code = ($('#ocrFieldCode', overlayRoot) || {}).value || '';
+    if (checked('description')) preset.description = ($('#ocrFieldDesc', overlayRoot) || {}).value || '';
+    const files = state.ocrFiles || [];
+    if (files.length) preset.files = files.slice();
+    return preset;
+  }
+
+  function addOcrFiles(files) {
+    const list = Array.from(files || []).filter(function (file) {
+      return file && String(file.type || '').indexOf('image/') === 0;
+    });
+    if (!list.length) {
+      showToast('请选择图片', 'warn');
+      return;
+    }
+    state.ocrFiles = state.ocrFiles || [];
+    list.forEach(function (file) {
+      const exists = state.ocrFiles.some(function (f) {
+        return f.name === file.name && f.size === file.size;
+      });
+      if (!exists) state.ocrFiles.push(file);
+    });
+    renderOcrPreviews();
+    const run = $('#ocrRunBtn', overlayRoot);
+    if (run) run.disabled = !state.ocrFiles.length;
+  }
+
+  function renderOcrPreviews() {
+    const preview = $('#ocrPreview', overlayRoot);
+    if (!preview) return;
+    preview.querySelectorAll('img').forEach(function (img) {
+      URL.revokeObjectURL(img.src);
+    });
+    const files = state.ocrFiles || [];
+    preview.hidden = !files.length;
+    preview.innerHTML = files.map(function (file, index) {
+      const url = URL.createObjectURL(file);
+      return '<div class="ocr-thumb">' +
+        '<img src="' + url + '" alt="待识别图片 ' + (index + 1) + '" />' +
+        '<button type="button" data-action="ocr-remove" data-index="' + index + '" aria-label="移除图片">' + icon('close', 11) + '</button>' +
+        '<span>' + (index + 1) + '</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  function compressImageForOcr(file) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () {
+        const max = 1800;
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+        if (!width || !height) {
+          URL.revokeObjectURL(url);
+          reject(new Error('图片读取失败'));
+          return;
+        }
+        const scale = Math.min(1, max / Math.max(width, height));
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.86).split(',')[1]);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('图片读取失败'));
+      };
+      img.src = url;
+    });
+  }
+
+  function parseOcrPreset(text) {
+    const raw = String(text || '');
+    const compact = raw.replace(/\s+/g, ' ');
+    const lines = raw.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    const titleLine = lines.find(function (line) {
+      return !/^https?:\/\//i.test(line) && !/(提取码|密码|code)[：:\s]/i.test(line);
+    }) || lines[0] || '智能识别资料';
+    const title = titleLine.replace(/\s*20\d{2}.*$/, '').replace(/[|｜]/g, ' ').trim().slice(0, 40) || '智能识别资料';
+    const dateRe = /(20\d{2})[年\-/.](\d{1,2})[月\-/.](\d{1,2})/g;
+    const dates = [];
+    let match;
+    while ((match = dateRe.exec(compact))) {
+      const month = String(match[2]).padStart(2, '0');
+      const day = String(match[3]).padStart(2, '0');
+      dates.push(match[1] + '-' + month + '-' + day);
+    }
+    let expiry = null;
+    if (/有效期|截止|到期|失效|至\s*20/.test(compact) && dates.length) {
+      expiry = dates.slice().sort().slice(-1)[0];
+    }
+    const keywords = ['疫苗', '接种', '体检', '证件', '身份证', '户口', '房产', '合同', '保单', '发票', '银行', '幼儿园', '学校', '成绩', '奖状', '工作', '项目', '照片', '视频', '医疗', '药品'];
+    const tags = Array.from(new Set(keywords.filter(function (k) { return compact.indexOf(k) !== -1; }))).slice(0, 6);
+    const rules = [
+      ['证件档案', /身份证|户口|房产|结婚证|出生证明|护照|驾驶证|行驶证|证书|证明/],
+      ['医疗健康', /疫苗|接种|体检|病历|医院|医疗|药品/],
+      ['教育成长', /幼儿园|学校|成绩|成长|奖状|作业|老师/],
+      ['照片影像', /照片|视频|影像/],
+      ['财务资产', /保单|保险|发票|银行|存款|理财|房贷/],
+      ['工作资料', /合同|项目|工作|公司|汇报|会议/],
+      ['家庭生活', /水电|物业|生活|家电|维修/]
+    ];
+    const hit = rules.find(function (rule) { return rule[1].test(compact); });
+    const category = hit ? categories.find(function (c) { return c.name === hit[0]; }) : null;
+    const urlMatch = compact.match(/https?:\/\/[^\s"'<>]+/);
+    const baiduUrl = urlMatch && /pan\.baidu\.com/i.test(urlMatch[0]) ? urlMatch[0] : '';
+    const codeMatch = compact.match(/(?:提取码|密码|code)[：:\s]*([a-zA-Z0-9]{4})/i);
+    return {
+      title: title,
+      expiry: expiry,
+      tags: tags,
+      categoryId: category ? category.id : undefined,
+      description: raw.slice(0, 2000),
+      url: baiduUrl,
+      code: codeMatch ? codeMatch[1] : ''
+    };
+  }
+
+  async function runOcr() {
+    if (state.ocrBusy) return;
+    const files = state.ocrFiles || [];
+    if (!files.length) {
+      showToast('请先粘贴或选择图片', 'warn');
+      return;
+    }
+    const runBtn = $('#ocrRunBtn', overlayRoot);
+    if (runBtn) {
+      runBtn.disabled = true;
+      runBtn.textContent = '识别中…';
+    }
+    state.ocrBusy = true;
+    try {
+      const token = await window.FVCloud.getAccessToken();
+      if (!token) throw new Error('登录已失效，请刷新页面重新登录');
+      const endpoint = window.FVCloud.getOcrEndpoint();
+      const texts = [];
+      const failed = [];
+      let lastError = null;
+      for (let i = 0; i < files.length; i += 1) {
+        if (runBtn) runBtn.textContent = '识别中 ' + (i + 1) + '/' + files.length + '…';
+        try {
+          const base64 = await compressImageForOcr(files[i]);
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'authorization': 'Bearer ' + token
+            },
+            body: JSON.stringify({ imageBase64: base64, mode: state.ocrMode })
+          });
+          const data = await response.json().catch(function () { return {}; });
+          if (!response.ok) {
+            throw new Error(data.message || data.error || ('OCR ' + response.status));
+          }
+          const text = String(data.text || '').trim();
+          if (text) texts.push(text);
+        } catch (err) {
+          lastError = err;
+          failed.push(files[i].name || ('第 ' + (i + 1) + ' 张'));
+          console.error('[家序] OCR 失败：', files[i].name, err);
+        }
+      }
+      const combined = texts.join('\n\n').trim();
+      if (!combined) {
+        const message = lastError ? String(lastError.message || lastError) : '';
+        if (/ResourcePackageRunOut|资源包/i.test(message)) {
+          showToast('OCR 免费额度还没生效，请稍后再试', 'warn');
+        } else {
+          showToast('没有识别到文字，换一张更清晰的图片试试', 'warn');
+        }
+        return;
+      }
+      applyOcrText(combined);
+      showToast(
+        failed.length
+          ? '已识别 ' + (files.length - failed.length) + ' 张，' + failed.length + ' 张失败：' + failed.join('、')
+          : '识别完成，勾选要填入的字段',
+        failed.length ? 'warn' : 'success'
+      );
+    } catch (err) {
+      console.error('[家序] OCR 失败：', err);
+      const message = String((err && err.message) || err);
+      if (/AUTH_REQUIRED|登录已失效/i.test(message)) {
+        showToast('登录已失效，请刷新后重试', 'warn');
+      } else {
+        showToast('识别失败：' + message, 'error');
+      }
+    } finally {
+      state.ocrBusy = false;
+      if (runBtn) {
+        runBtn.disabled = !(state.ocrFiles && state.ocrFiles.length);
+        runBtn.innerHTML = icon('search', 14) + '开始识别';
+      }
+    }
   }
 
   function selectedSpace(preset) {
@@ -3359,13 +5523,13 @@
 
     const commonFields =
       '<div class="form-grid">' +
-        '<div class="field field-span-2"><label for="addTitle">资料名称 <em>*</em></label><input class="input" id="addTitle" name="title" type="text" required placeholder="例如：房屋不动产权证" autocomplete="off" /></div>' +
+        '<div class="field field-span-2"><label for="addTitle">资料名称 <em>*</em></label><input class="input" id="addTitle" name="title" type="text" required value="' + esc(preset.title || '') + '" placeholder="例如：房屋不动产权证" autocomplete="off" /></div>' +
         '<div class="field"><label for="addCategory">分类</label><select class="select-input" id="addCategory" name="categoryId">' + categoryOptions(presetCat) + '</select></div>' +
         '<div class="field"><label for="addOwner">归属人</label><select class="select-input" id="addOwner" name="ownerId">' + memberOptions(presetOwner) + '</select></div>' +
         '<div class="field"><label for="addSpace">空间</label><select class="select-input" id="addSpace" name="space"><option value="life"' + (presetSpace === 'life' ? ' selected' : '') + '>生活</option><option value="work"' + (presetSpace === 'work' ? ' selected' : '') + '>工作</option></select></div>' +
-        '<div class="field"><label for="addExpiry">有效期至</label><input class="input" id="addExpiry" name="expiry" type="date" /><span class="field-hint">留空表示长期有效</span></div>' +
-        '<div class="field field-span-2"><label for="addTags">标签</label><input class="input" id="addTags" name="tags" type="text" placeholder="用中文逗号分隔，例如：疫苗，接种，儿童保健" autocomplete="off" /></div>' +
-        '<div class="field field-span-2"><label for="addDesc">备注</label><textarea class="textarea" id="addDesc" name="description" placeholder="写给未来的自己：原件放在哪里？什么时候会用到？"></textarea></div>' +
+        '<div class="field"><label for="addExpiry">有效期至</label><input class="input" id="addExpiry" name="expiry" type="date" value="' + esc(preset.expiry || '') + '" /><span class="field-hint">留空表示长期有效</span></div>' +
+        '<div class="field field-span-2"><label for="addTags">标签</label><input class="input" id="addTags" name="tags" type="text" value="' + esc((preset.tags || []).join('，')) + '" placeholder="用中文逗号分隔，例如：疫苗，接种，儿童保健" autocomplete="off" /></div>' +
+        '<div class="field field-span-2"><label for="addDesc">备注</label><textarea class="textarea" id="addDesc" name="description" placeholder="写给未来的自己：原件放在哪里？什么时候会用到？">' + esc(preset.description || '') + '</textarea></div>' +
       '</div>';
 
     let modeFields = '';
@@ -3374,10 +5538,10 @@
         '<div class="form-grid" style="margin-top:13px">' +
           '<div class="field field-span-2" style="gap:0">' +
             '<label class="dropzone" id="dropzone" for="vaultFile">' +
-              '<input id="vaultFile" name="file" type="file" />' +
+              '<input id="vaultFile" name="file" type="file" multiple />' +
               '<span class="dropzone-icon">' + icon('upload-cloud', 19) + '</span>' +
               '<strong>把文件拖到这里，或点击选择</strong>' +
-              '<span>支持 PDF、Office、图片、视频与压缩包 · <em>单个文件上限 100 MB</em></span>' +
+              '<span>支持 PDF、Office、图片、视频与压缩包 · <em>可多选，多个文件会打包成一个资料 · 单个上限 100 MB</em></span>' +
               '<small>浏览器本地加密后再上传，服务端只保存密文</small>' +
             '</label>' +
             '<div id="fileHost">' + fileHostHTML() + '</div>' +
@@ -3392,10 +5556,10 @@
         '<div class="form-grid">' +
           '<div class="field field-span-2" style="gap:0">' +
             '<label class="dropzone" id="dropzone" for="plainFile">' +
-              '<input id="plainFile" name="file" type="file" />' +
+              '<input id="plainFile" name="file" type="file" multiple />' +
               '<span class="dropzone-icon">' + icon('upload-cloud', 19) + '</span>' +
               '<strong>把文件拖到这里，或点击选择</strong>' +
-              '<span>支持 PDF、Office、图片、视频与压缩包 · <em>单个文件上限 100 MB</em></span>' +
+              '<span>支持 PDF、Office、图片、视频与压缩包 · <em>可多选，多个文件会打包成一个资料 · 单个上限 100 MB</em></span>' +
               '<small>明文上传到 Supabase 私有空间，仅家庭成员可读</small>' +
             '</label>' +
             '<div id="fileHost">' + fileHostHTML() + '</div>' +
@@ -3406,8 +5570,8 @@
     } else {
       modeFields =
         '<div class="form-grid">' +
-          '<div class="field field-span-2"><label for="baiduUrl">百度网盘链接 <em>*</em></label><div class="input-icon-wrap">' + icon('link', 14) + '<input class="input" id="baiduUrl" name="url" type="url" required placeholder="https://pan.baidu.com/s/…" autocomplete="off" /></div></div>' +
-          '<div class="field"><label for="baiduCode">提取码</label><input class="input" id="baiduCode" name="code" type="text" maxlength="8" placeholder="例如：m7x2" autocomplete="off" /></div>' +
+          '<div class="field field-span-2"><label for="baiduUrl">百度网盘链接 <em>*</em></label><div class="input-icon-wrap">' + icon('link', 14) + '<input class="input" id="baiduUrl" name="url" type="url" required value="' + esc(preset.url || '') + '" placeholder="https://pan.baidu.com/s/…" autocomplete="off" /></div></div>' +
+          '<div class="field"><label for="baiduCode">提取码</label><input class="input" id="baiduCode" name="code" type="text" maxlength="8" value="' + esc(preset.code || '') + '" placeholder="例如：m7x2" autocomplete="off" /></div>' +
           '<div class="field"><label for="addType">资料类型</label><select class="select-input" id="addType" name="type"><option value="document">文档</option><option value="photo">照片</option><option value="video">视频</option><option value="archive">资料包</option></select></div>' +
         '</div>';
     }
@@ -3424,6 +5588,11 @@
         '<form id="addForm" novalidate>' +
           '<div class="modal-body">' +
             sourceTabs +
+            '<button class="smart-ocr-entry" type="button" data-action="smart-ocr">' +
+              '<span class="smart-ocr-icon">' + icon('image', 16) + '</span>' +
+              '<span class="smart-ocr-copy"><strong>粘贴截图或文字，自动识别填表</strong><small>疫苗本、证件、合同截图，或网盘分享文案，识别后自动填名称、分类、标签</small></span>' +
+              '<span class="smart-ocr-arrow">' + icon('arrow-right', 13) + '</span>' +
+            '</button>' +
             '<div class="form-section-title">' + icon(sectionIcon, 13) + sectionTitle + '</div>' +
             (isVault ? commonFields + modeFields : modeFields + commonFields) +
           '</div>' +
@@ -3434,8 +5603,18 @@
   }
 
   function fileHostHTML() {
-    if (!state.addFile) return '';
-    return '<div class="file-selected"><span class="file-selected-icon">' + icon('file', 14) + '</span><span class="file-selected-copy"><strong>' + esc(state.addFile.name) + '</strong><small>' + formatBytes(state.addFile.size) + ' · ' + (state.addMode === 'vault' ? '待加密' : '待上传') + '</small></span><button type="button" data-action="remove-file" aria-label="移除文件">' + icon('close', 12) + '</button></div>';
+    const files = state.addFiles || [];
+    if (!files.length) return '';
+    return files.map(function (file, index) {
+      return '<div class="file-selected">' +
+        '<span class="file-selected-icon">' + icon('file', 14) + '</span>' +
+        '<span class="file-selected-copy"><strong>' + esc(file.name) + '</strong><small>' + formatBytes(file.size) + ' · ' + (state.addMode === 'vault' ? '待加密' : '待上传') + '</small></span>' +
+        '<button type="button" data-action="remove-file" data-index="' + index + '" aria-label="移除文件">' + icon('close', 12) + '</button>' +
+      '</div>';
+    }).join('') +
+      (files.length > 1
+        ? '<div class="file-pack-hint">' + icon('archive', 11) + ' ' + files.length + ' 个文件会打包成一个资料（zip）</div>'
+        : '');
   }
 
   function showAddModal() {
@@ -3458,22 +5637,19 @@
     zone.addEventListener('drop', function (e) {
       e.preventDefault();
       zone.classList.remove('is-dragging');
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file) {
-        state.addFile = file;
-        const host = $('#fileHost');
-        if (host) host.innerHTML = fileHostHTML();
-      }
+      addFilesToState(Array.from((e.dataTransfer && e.dataTransfer.files) || []));
     });
   }
 
   function updateFileHost() {
     const host = $('#fileHost');
     if (host) host.innerHTML = fileHostHTML();
-    ['vaultFile', 'plainFile'].forEach(function (id) {
-      const input = $('#' + id);
-      if (input && !state.addFile) input.value = '';
-    });
+    if (!(state.addFiles && state.addFiles.length)) {
+      ['vaultFile', 'plainFile'].forEach(function (id) {
+        const input = $('#' + id);
+        if (input) input.value = '';
+      });
+    }
   }
 
   /* ---------- Add submit ---------- */
@@ -3489,33 +5665,38 @@
     const tags = String(fd.get('tags') || '').split(/[,，、]/).map((t) => t.trim()).filter(Boolean);
     const description = String(fd.get('description') || '').trim();
 
-    if (!title) {
+    const files = state.addFiles || [];
+    const isFileMode = state.addMode === 'vault' || state.addMode === 'file';
+    if (!title && (!isFileMode || files.length <= 1)) {
       showToast('先给这份资料取一个名字吧', 'warn');
       $('#addTitle', overlayRoot) && $('#addTitle', overlayRoot).focus();
       return;
     }
 
     if (state.addMode === 'vault') {
-      const file = state.addFile;
       const pass = String(fd.get('passphrase') || '');
       const pass2 = String(fd.get('passphrase2') || '');
-      if (!file) { showToast('请选择一个要加密的文件', 'warn'); return; }
-      if (file.size > 100 * 1024 * 1024) { showToast('单个加密包不能超过 100 MB，大文件建议继续放在网盘', 'warn'); return; }
+      if (!files.length) { showToast('请选择要加密的文件', 'warn'); return; }
+      if (files.some(function (f) { return f.size > 100 * 1024 * 1024; })) {
+        showToast('单个加密包不能超过 100 MB，大文件建议继续放在网盘', 'warn');
+        return;
+      }
       if (pass.length < 8) { showToast('口令至少需要 8 位', 'warn'); $('#vaultPass', overlayRoot) && $('#vaultPass', overlayRoot).focus(); return; }
       if (pass !== pass2) { showToast('两次输入的口令不一致', 'warn'); $('#vaultPass2', overlayRoot) && $('#vaultPass2', overlayRoot).focus(); return; }
 
       if (window.FVCloud && window.FVCloud.isReady()) {
-        submitVaultToCloud({
-          file: file, passphrase: pass, title: title, categoryId: categoryId,
+        submitBatchToCloud('vault', {
+          files: files, passphrase: pass, title: title, categoryId: categoryId,
           ownerId: ownerId, space: space, expiry: expiry, tags: tags, description: description
         });
         return;
       }
 
+      const file = files[0];
       const type = ownerType(file);
       const draft = {
         id: 'a' + Date.now(),
-        title: title,
+        title: title || baseFileName(file.name),
         categoryId: categoryId,
         ownerId: ownerId,
         space: space,
@@ -3536,15 +5717,17 @@
     }
 
     if (state.addMode === 'file') {
-      const file = state.addFile;
-      if (!file) { showToast('请选择一个要上传的文件', 'warn'); return; }
-      if (file.size > 100 * 1024 * 1024) { showToast('单个文件不能超过 100 MB', 'warn'); return; }
+      if (!files.length) { showToast('请选择要上传的文件', 'warn'); return; }
+      if (files.some(function (f) { return f.size > 100 * 1024 * 1024; })) {
+        showToast('单个文件不能超过 100 MB', 'warn');
+        return;
+      }
       if (!(window.FVCloud && window.FVCloud.isReady())) {
         showToast('请先登录后再上传普通文件', 'warn');
         return;
       }
-      submitFileToCloud({
-        file: file, title: title, categoryId: categoryId,
+      submitBatchToCloud('file', {
+        files: files, title: title, categoryId: categoryId,
         ownerId: ownerId, space: space, expiry: expiry, tags: tags, description: description
       });
       return;
@@ -3604,12 +5787,37 @@
     if (/JWT|AUTH/i.test(message)) return '登录已失效，请刷新页面重新登录';
     if (/violates foreign key|23503/i.test(message)) return '该成员名下还有资料，先转移或删除这些资料再试';
     if (/MEMBER_NAME_REQUIRED/i.test(message)) return '请填写成员姓名';
+    if (/RELATIVE_NAME_REQUIRED/i.test(message)) return '请填写亲人姓名';
+    if (/BIRTHDAY_REQUIRED/i.test(message)) return '请选择生日';
+    if (/^NAME_REQUIRED$/i.test(message)) return '请填写显示名';
+    if (/PASSWORD_TOO_SHORT/i.test(message)) return '密码至少需要 6 位';
+    if (/FAMILY_NAME_REQUIRED/i.test(message)) return '请填写家庭名称';
+    if (/^FORBIDDEN$/i.test(message)) return '没有权限执行这个操作';
+    if (/ACCOUNT_EXISTS/i.test(message)) return '这个手机号已经有账号了，可以直接用该账号登录';
+    if (/MEMBER_ALREADY_LINKED/i.test(message)) return '这位成员已经绑定了登录账号';
+    if (/PHONE_INVALID/i.test(message)) return '手机号格式不对';
+    if (/CREATE_FAILED|ACCESS_FAILED|LINK_FAILED|MEMBER_LOOKUP_FAILED/i.test(message)) {
+      return '创建账号失败，请稍后重试或查看函数日志';
+    }
+    if (/MEMBER_NOT_FOUND|ACCESS_NOT_FOUND/i.test(message)) return '成员或权限不存在，请刷新后重试';
+    if (/ONLY_OWNER_CAN_MANAGE_ADMIN/i.test(message)) return '只有家庭创建者可以授予或撤销管理员';
+    if (/CANNOT_CHANGE_OWNER/i.test(message)) return '家庭创建者的角色不能修改';
+    if (/MEMBER_NOT_LINKED/i.test(message)) return '这位成员还没有登录账号';
+    if (/INVALID_ROLE/i.test(message)) return '角色不合法';
+    if (/RELATIVE_NOT_FOUND/i.test(message)) return '这位亲人不存在，请刷新后重试';
+    if (/RELATIVE_REQUIRED/i.test(message)) return '这位亲人不存在，请刷新后重试';
     if (/FILE_REQUIRED/i.test(message)) return '请选择一个要上传的文件';
     if (/FILE_TOO_LARGE/i.test(message)) return '单个文件不能超过 100 MB';
     if (/FILE_PATH_MISSING/i.test(message)) return '找不到文件路径，请刷新后重试';
+    if (/Invalid key|InvalidKey/i.test(message)) return '文件名里有云端存储不支持的字符，请重命名后再上传';
+    if (/SECURE_CONTEXT_REQUIRED/i.test(message)) return '当前地址不是 HTTPS/localhost，浏览器禁用了加密。手机测试请用 https 地址打开，或先部署到线上再上传加密包';
+    if (/WRONG_PASSPHRASE_OR_CORRUPTED_FILE/i.test(message)) return '口令不对，或文件已损坏';
+    if (/PASSPHRASE_TOO_SHORT/i.test(message)) return '口令至少需要 8 位';
+    if (/SIGNED_URL_MISSING|DOWNLOAD_FAILED/i.test(message)) return '签名下载链接获取失败，请稍后重试';
+    if (/INVALID_PACKAGE|INVALID_MAGIC|UNSUPPORTED_VERSION/i.test(message)) return '加密包格式不正确或已损坏';
     if (/Bucket not found|NoSuchBucket/i.test(message)) return '普通文件存储桶 files 还没创建，请先在 SQL Editor 执行 files bucket 迁移';
     if (/Failed to send a request to the Edge Function|FunctionsFetchError|FunctionsHttpError|non-2xx|Edge Function.*not found/i.test(message)) {
-      return '推送服务还没部署或返回错误，请检查 push-test / push-reminders 部署和日志';
+      return '服务函数还没部署或返回错误，请检查 Supabase Edge Functions 的部署和日志';
     }
     if (/PUSH_PROVIDER_NOT_CONFIGURED/i.test(message)) {
       return '还没配置推送：请先在页面给成员绑定 Server酱 SendKey';
@@ -3644,6 +5852,98 @@
       if (submit) {
         submit.disabled = false;
         submit.innerHTML = icon('plus', 14) + '添加到资料库';
+      }
+      showToast(cloudError(err), 'error');
+    });
+  }
+
+  function submitBatchToCloud(kind, input) {
+    const files = input.files || [];
+    if (!files.length) return;
+    state.addBusy = true;
+    const progress = $('#uploadProgress', overlayRoot);
+    const bar = $('#uploadBar', overlayRoot);
+    const pct = $('#uploadPct', overlayRoot);
+    const stage = $('#uploadStage', overlayRoot);
+    const submit = $('#addForm [type="submit"]', overlayRoot);
+    if (progress) progress.classList.add('is-visible');
+    if (submit) {
+      submit.disabled = true;
+      submit.innerHTML = kind === 'vault'
+        ? icon('lock', 14) + '正在加密…'
+        : icon('upload-cloud', 14) + '正在上传…';
+    }
+    const labels = kind === 'vault'
+      ? { zipping: '正在打包文件…', encrypting: '正在本地加密（AES-256-GCM）…', indexing: '正在上传并写入索引…', done: '已完成，正在刷新索引…' }
+      : { zipping: '正在打包文件…', uploading: '正在上传文件到 Supabase…', indexing: '正在写入资料索引…', done: '已完成，正在刷新索引…' };
+    const title = input.title || baseFileName(files[0].name);
+
+    const onProgress = function (progressState) {
+      const ratio = Math.max(0, Math.min(1, (progressState && progressState.ratio) || 0));
+      if (bar) bar.style.width = Math.round(ratio * 100) + '%';
+      if (pct) pct.textContent = Math.round(ratio * 100) + '%';
+      if (stage) stage.textContent = labels[progressState && progressState.phase] || '正在处理…';
+    };
+
+    (async function () {
+      let uploadFile = files[0];
+      if (files.length > 1) {
+        if (!window.fflate || typeof window.fflate.zipSync !== 'function') {
+          throw new Error('压缩模块还没有加载，请刷新页面后重试');
+        }
+        if (stage) stage.textContent = labels.zipping;
+        const entries = {};
+        for (const file of files) {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          let name = String(file.name || 'file');
+          let n = 1;
+          while (entries[name]) {
+            n += 1;
+            name = n + '_' + (file.name || 'file');
+          }
+          entries[name] = bytes;
+        }
+        const zipped = window.fflate.zipSync(entries, { level: 6 });
+        const safeTitle = title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 80) || '资料包';
+        uploadFile = new File([zipped], safeTitle + '.zip', { type: 'application/zip' });
+      }
+
+      if (kind === 'vault') {
+        return window.FVCloud.addVaultAsset({
+          file: uploadFile,
+          passphrase: input.passphrase,
+          title: title,
+          categoryId: input.categoryId,
+          ownerMemberId: input.ownerId,
+          space: input.space,
+          expiresOn: input.expiry,
+          tags: input.tags,
+          description: input.description
+        }, { onProgress: onProgress });
+      }
+      return window.FVCloud.uploadPlainAsset({
+        file: uploadFile,
+        title: title,
+        categoryId: input.categoryId,
+        ownerMemberId: input.ownerId,
+        space: input.space,
+        expiresOn: input.expiry,
+        tags: input.tags,
+        description: input.description,
+        eventDate: todayISO()
+      }, { onProgress: onProgress });
+    })().then(function () {
+      state.addBusy = false;
+      closeLayer(false);
+      showToast('「' + title + '」已上传' + (files.length > 1 ? '（' + files.length + ' 个文件已打包）' : ''), 'success');
+    }).catch(function (err) {
+      console.error('[家序] 上传失败：', err);
+      state.addBusy = false;
+      if (submit) {
+        submit.disabled = false;
+        submit.innerHTML = kind === 'vault'
+          ? icon('lock', 14) + '加密并上传'
+          : icon('upload-cloud', 14) + '上传文件';
       }
       showToast(cloudError(err), 'error');
     });
@@ -3781,7 +6081,7 @@
           assets.unshift(draft);
           state.addBusy = false;
           closeLayer(false);
-          showToast('加密包已加入索引（演示模式，未真实上传）', 'success');
+          showToast('加密包已加入索引（未上传）', 'success');
           render();
         }, step.wait);
       }
@@ -4212,7 +6512,7 @@
   function openBaidu(url) {
     if (!url) { showToast('这份资料没有网盘链接', 'warn'); return; }
     if (url.includes('FvDemo')) {
-      showToast('这是演示链接。接入真实资料后会直接打开百度网盘。', 'warn');
+      showToast('这个链接暂时无法打开', 'warn');
       return;
     }
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -4288,9 +6588,83 @@
         case 'open-search': event.preventDefault(); openSearch(); return;
         case 'quick-search': openSearch(actionEl.dataset.query || ''); return;
         case 'open-add': event.preventDefault(); openAdd(actionEl.dataset.mode || 'link', { categoryId: actionEl.dataset.category, ownerId: actionEl.dataset.owner, space: actionEl.dataset.space }); return;
+        case 'smart-ocr': event.preventDefault(); openSmartOcr(); return;
+        case 'ocr-mode': {
+          event.preventDefault();
+          state.ocrMode = actionEl.dataset.mode === 'general' ? 'general' : 'table';
+          $$('.ocr-mode-btn', overlayRoot).forEach(function (btn) {
+            btn.classList.toggle('is-active', btn.dataset.mode === state.ocrMode);
+          });
+          return;
+        }
+        case 'ocr-run': event.preventDefault(); runOcr(); return;
+        case 'ocr-paste': event.preventDefault(); pasteOcrContent(); return;
+        case 'ocr-remove': {
+          event.preventDefault();
+          const index = Number(actionEl.dataset.index);
+          if (Number.isInteger(index) && state.ocrFiles[index]) {
+            state.ocrFiles.splice(index, 1);
+          }
+          renderOcrPreviews();
+          const run = $('#ocrRunBtn', overlayRoot);
+          if (run) run.disabled = !state.ocrFiles.length;
+          return;
+        }
+        case 'ocr-use': {
+          event.preventDefault();
+          const preset = buildOcrPresetFromFields();
+          const files = state.ocrFiles || [];
+          const mode = preset.url ? 'link' : (files.length ? 'file' : 'link');
+          openAdd(mode, preset);
+          return;
+        }
         case 'open-index': event.preventDefault(); openIndex(); return;
         case 'open-notifications': event.preventDefault(); openNotifications(); return;
         case 'open-profile': event.preventDefault(); openProfile(); return;
+        case 'account-settings':
+          event.preventDefault();
+          closeLayer(false);
+          openAccountSettings();
+          return;
+        case 'account-name-save': {
+          event.preventDefault();
+          if (state.accountBusy) return;
+          const input = $('#accountName', overlayRoot);
+          const name = input ? input.value.trim() : '';
+          if (!name) { showToast('请填写显示名', 'warn'); if (input) input.focus(); return; }
+          state.accountBusy = true;
+          window.FVCloud.updateDisplayName(name).then(function () {
+            showToast('显示名已更新', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 修改显示名失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.accountBusy = false;
+          });
+          return;
+        }
+        case 'account-password-save': {
+          event.preventDefault();
+          if (state.accountBusy) return;
+          const passEl = $('#accountPassword', overlayRoot);
+          const pass2El = $('#accountPassword2', overlayRoot);
+          const pass = passEl ? passEl.value : '';
+          const pass2 = pass2El ? pass2El.value : '';
+          if (pass.length < 6) { showToast('密码至少需要 6 位', 'warn'); if (passEl) passEl.focus(); return; }
+          if (pass !== pass2) { showToast('两次输入的密码不一致', 'warn'); if (pass2El) pass2El.focus(); return; }
+          state.accountBusy = true;
+          window.FVCloud.changePassword(pass).then(function () {
+            showToast('密码已更新', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 修改密码失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.accountBusy = false;
+          });
+          return;
+        }
         case 'open-asset': event.preventDefault(); openAsset(actionEl.dataset.assetId); return;
         case 'open-category': {
           event.preventDefault();
@@ -4330,14 +6704,49 @@
         case 'copy': event.preventDefault(); copyText(actionEl.dataset.copy, actionEl.dataset.message || '已复制到剪贴板'); return;
         case 'open-baidu': event.preventDefault(); openBaidu(actionEl.dataset.url); return;
         case 'share-asset': shareAsset(actionEl.dataset.assetId); return;
-        case 'signed-download':
-          showToast(
-            window.FVCloud && window.FVCloud.isReady()
-              ? '加密包下载需要先部署 signed-download Edge Function'
-              : '演示模式：正式接入 Supabase 后会生成 5 分钟有效的签名下载链接',
-            'warn'
-          );
+        case 'signed-download': {
+          event.preventDefault();
+          const asset = assets.find((a) => a.id === actionEl.dataset.assetId);
+          if (!asset) return;
+          if (!(window.FVCloud && window.FVCloud.isReady())) {
+            showToast('请先登录后再下载', 'warn');
+            return;
+          }
+          if (asset.source === 'vault') {
+            openVaultPassphrase(asset);
+          } else if (asset.source === 'file') {
+            showToast('正在生成下载链接…', 'default');
+            window.FVCloud.downloadPlainAsset(asset).then(function () {
+              showToast('下载链接已打开（5 分钟有效）', 'success');
+            }).catch(function (err) {
+              console.error('[家序] 下载文件失败：', err);
+              showToast(cloudError(err), 'error');
+            });
+          } else if (asset.baidu && asset.baidu.url) {
+            openBaidu(asset.baidu.url);
+          }
           return;
+        }
+        case 'vault-open-confirm': {
+          event.preventDefault();
+          const input = $('#vaultOpenPass', overlayRoot);
+          const pass = input ? input.value : '';
+          if (!pass) {
+            showToast('请输入加密口令', 'warn');
+            if (input) input.focus();
+            return;
+          }
+          const assetId = actionEl.dataset.assetId;
+          showToast('正在解密…', 'default');
+          window.FVCloud.downloadEncryptedAsset(assetId, pass).then(function () {
+            closeLayer(false);
+            showToast('已开始下载', 'success');
+          }).catch(function (err) {
+            console.error('[家序] 解密下载失败：', err);
+            showToast(cloudError(err), 'error');
+          });
+          return;
+        }
         case 'download-file': {
           const fileAsset = assets.find((a) => a.id === actionEl.dataset.assetId);
           if (!fileAsset) return;
@@ -4390,6 +6799,119 @@
           showToast('资料已删除', 'success');
           return;
         }
+        case 'add-measure': {
+          event.preventDefault();
+          openMeasureEditor(null, actionEl.dataset.owner);
+          return;
+        }
+        case 'edit-measure': {
+          event.preventDefault();
+          openMeasureEditor(actionEl.dataset.id, null);
+          return;
+        }
+        case 'measure-save': {
+          event.preventDefault();
+          if (state.measureBusy || !state.measureEdit) return;
+          const dateEl = $('#measureDate', overlayRoot);
+          const heightEl = $('#measureHeight', overlayRoot);
+          const weightEl = $('#measureWeight', overlayRoot);
+          const noteEl = $('#measureNote', overlayRoot);
+          const height = heightEl ? heightEl.value : '';
+          const weight = weightEl ? weightEl.value : '';
+          const note = noteEl ? noteEl.value : '';
+          const recordedOn = dateEl ? dateEl.value : '';
+          if (height === '' && weight === '' && !String(note).trim()) {
+            showToast('请至少填写身高、体重或备注', 'warn');
+            return;
+          }
+          state.measureBusy = true;
+          window.FVCloud.saveGrowthRecord({
+            id: state.measureEdit.id,
+            memberId: state.measureEdit.memberId,
+            recordedOn: recordedOn,
+            height: height,
+            weight: weight,
+            note: note
+          }).then(function () {
+            showToast('已保存', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 保存身高体重失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.measureBusy = false;
+          });
+          return;
+        }
+        case 'measure-delete': {
+          event.preventDefault();
+          if (!state.measureEdit || !state.measureEdit.id) return;
+          if (!window.confirm('删除这条身高体重记录？')) return;
+          window.FVCloud.deleteGrowthRecord(state.measureEdit.id).then(function () {
+            showToast('已删除', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 删除身高体重失败：', err);
+            showToast(cloudError(err), 'error');
+          });
+          return;
+        }
+        case 'health-record': {
+          event.preventDefault();
+          openHealthEditor({
+            memberId: actionEl.dataset.owner,
+            kind: actionEl.dataset.kind,
+            title: actionEl.dataset.title,
+            dose: actionEl.dataset.dose,
+            date: actionEl.dataset.date
+          });
+          return;
+        }
+        case 'health-edit': {
+          event.preventDefault();
+          openHealthEditor({ id: actionEl.dataset.id });
+          return;
+        }
+        case 'health-save': {
+          event.preventDefault();
+          if (state.healthBusy || !state.healthEdit) return;
+          const dateEl = $('#healthDate', overlayRoot);
+          const noteEl = $('#healthNote', overlayRoot);
+          const givenOn = dateEl ? dateEl.value : '';
+          if (!givenOn) { showToast('请选择日期', 'warn'); return; }
+          state.healthBusy = true;
+          window.FVCloud.saveHealthEvent({
+            id: state.healthEdit.id,
+            memberId: state.healthEdit.memberId,
+            kind: state.healthEdit.kind,
+            title: state.healthEdit.title,
+            dose: state.healthEdit.dose,
+            givenOn: givenOn,
+            note: noteEl ? noteEl.value : ''
+          }).then(function () {
+            showToast('已记录', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 保存疫苗/体检记录失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.healthBusy = false;
+          });
+          return;
+        }
+        case 'health-delete': {
+          event.preventDefault();
+          if (!state.healthEdit || !state.healthEdit.id) return;
+          if (!window.confirm('删除这条记录？')) return;
+          window.FVCloud.deleteHealthEvent(state.healthEdit.id).then(function () {
+            showToast('已删除', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 删除疫苗/体检记录失败：', err);
+            showToast(cloudError(err), 'error');
+          });
+          return;
+        }
         case 'add-growth': {
           const growthCat = categories.find((c) => c.slug === 'growth' || c.name === '教育成长');
           const cloudReady = !!(window.FVCloud && window.FVCloud.isReady());
@@ -4425,15 +6947,26 @@
           event.stopPropagation();
           deleteGrowthPhoto(actionEl.dataset.photoId);
           return;
-        case 'add-mode':
-          state.addMode = actionEl.dataset.mode;
-          state.addFile = null;
+        case 'add-mode': {
+          const nextMode = actionEl.dataset.mode;
+          state.addMode = nextMode;
+          // 普通文件 / 加密包之间切换时保留已选附件；切到网盘链接才清空。
+          if (nextMode === 'link') {
+            state.addFiles = [];
+            state.addFile = null;
+          }
           showAddModal();
           return;
-        case 'remove-file':
-          state.addFile = null;
+        }
+        case 'remove-file': {
+          const index = Number(actionEl.dataset.index);
+          if (Number.isInteger(index) && state.addFiles[index]) {
+            state.addFiles.splice(index, 1);
+          }
+          state.addFile = state.addFiles[0] || null;
           updateFileHost();
           return;
+        }
         case 'index-scope':
           state.index.scope = actionEl.dataset.scope;
           state.index.generated = false;
@@ -4458,6 +6991,160 @@
         case 'push-settings':
           openPushSettings();
           return;
+        case 'edit-birthday-rule':
+          event.preventDefault();
+          openBirthdayRuleEditor(actionEl.dataset.memberId);
+          return;
+        case 'add-relative':
+          event.preventDefault();
+          openRelativeEditor();
+          return;
+        case 'edit-relative':
+          event.preventDefault();
+          openRelativeEditor(actionEl.dataset.relativeId);
+          return;
+        case 'relative-calendar': {
+          event.preventDefault();
+          const calendar = actionEl.dataset.calendar === 'gregorian' ? 'gregorian' : 'lunar';
+          state.relativeCalendar = calendar;
+          $$('.birthday-calendar-seg button', overlayRoot).forEach(function (btn) {
+            const active = btn.dataset.calendar === calendar;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', String(active));
+          });
+          const gregorianWrap = $('#relativeGregorianWrap', overlayRoot);
+          const lunarWrap = $('#relativeLunarWrap', overlayRoot);
+          if (gregorianWrap) gregorianWrap.hidden = calendar !== 'gregorian';
+          if (lunarWrap) lunarWrap.hidden = calendar !== 'lunar';
+          return;
+        }
+        case 'relative-add-save': {
+          event.preventDefault();
+          if (state.relativeBusy) return;
+          const nameEl = $('#relativeName', overlayRoot);
+          const relationEl = $('#relativeRelation', overlayRoot);
+          const name = nameEl ? nameEl.value.trim() : '';
+          if (!name) { showToast('请填写亲人姓名', 'warn'); if (nameEl) nameEl.focus(); return; }
+          const calendar = state.relativeCalendar || 'lunar';
+          let birthday = '';
+          let isLeap = false;
+          if (calendar === 'gregorian') {
+            const dateEl = $('#relativeBirthday', overlayRoot);
+            birthday = dateEl ? dateEl.value : '';
+          } else {
+            const yearEl = $('#relativeLunarYear', overlayRoot);
+            const monthEl = $('#relativeLunarMonth', overlayRoot);
+            const dayEl = $('#relativeLunarDay', overlayRoot);
+            const year = yearEl ? Number(yearEl.value) : 0;
+            const month = monthEl ? Number(monthEl.value) : 0;
+            const day = dayEl ? Number(dayEl.value) : 0;
+            isLeap = !!($('#relativeLunarLeap', overlayRoot) || {}).checked;
+            if (year && month && day) {
+              birthday = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+            }
+          }
+          if (!birthday) { showToast('请选择生日', 'warn'); return; }
+          const offsets = $$('[data-relative-offset]', overlayRoot)
+            .filter(function (el) { return el.checked; })
+            .map(function (el) { return Number(el.dataset.relativeOffset); });
+          if (!offsets.length) { showToast('至少保留一个提醒时间', 'warn'); return; }
+          const timeEl = $('#relativeRemindTime', overlayRoot);
+          const recipients = $$('[data-reminder-recipient]', overlayRoot)
+            .filter(function (el) { return el.checked; })
+            .map(function (el) { return el.dataset.reminderRecipient; });
+          state.relativeBusy = true;
+          window.FVCloud.saveRelative({
+            id: state.relativeFormId,
+            name: name,
+            relation: relationEl ? relationEl.value.trim() : '亲人',
+            birthday: birthday,
+            calendar: calendar,
+            isLeap: isLeap,
+            reminderOffsets: offsets,
+            remindTime: timeEl ? timeEl.value : '09:00',
+            recipients: recipients
+          }).then(function () {
+            showToast(state.relativeFormId ? '亲人信息已更新' : '已添加亲人', 'success');
+            state.relativeFormId = null;
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 保存亲人失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.relativeBusy = false;
+          });
+          return;
+        }
+        case 'relative-delete': {
+          event.preventDefault();
+          if (!state.relativeFormId) return;
+          if (!window.confirm('删除这位亲人和她的生日提醒？')) return;
+          state.relativeBusy = true;
+          window.FVCloud.deleteRelative(state.relativeFormId).then(function () {
+            showToast('亲人已删除', 'success');
+            state.relativeFormId = null;
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 删除亲人失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.relativeBusy = false;
+          });
+          return;
+        }
+        case 'edit-relative-rule':
+          event.preventDefault();
+          openRelativeRuleEditor(actionEl.dataset.relativeId);
+          return;
+        case 'relative-rule-save': {
+          event.preventDefault();
+          if (state.relativeBusy || !state.relativeEdit) return;
+          const recipients = $$('[data-reminder-recipient]', overlayRoot)
+            .filter(function (el) { return el.checked; })
+            .map(function (el) { return el.dataset.reminderRecipient; });
+          state.relativeBusy = true;
+          window.FVCloud.saveRelativeSettings({
+            relativeId: state.relativeEdit.relativeId,
+            recipients: recipients
+          }).then(function () {
+            showToast('亲人提醒已保存', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 保存亲人提醒失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.relativeBusy = false;
+          });
+          return;
+        }
+        case 'birthday-rule-save': {
+          event.preventDefault();
+          if (state.reminderBusy || !state.reminderEdit) return;
+          const timeEl = $('#reminderTime', overlayRoot);
+          const offsets = $$('[data-reminder-offset]', overlayRoot)
+            .filter(function (el) { return el.checked; })
+            .map(function (el) { return Number(el.dataset.reminderOffset); });
+          if (!offsets.length) {
+            showToast('至少保留一个提醒时间', 'warn');
+            return;
+          }
+          state.reminderBusy = true;
+          window.FVCloud.saveBirthdaySettings({
+            memberId: state.reminderEdit.memberId,
+            reminders: offsets.map(function (offset) {
+              return { offset: offset, time: timeEl ? timeEl.value : '09:00' };
+            })
+          }).then(function () {
+            showToast('提醒设置已保存', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 保存生日提醒失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.reminderBusy = false;
+          });
+          return;
+        }
         case 'push-save-all':
           savePushSettings();
           return;
@@ -4478,14 +7165,27 @@
         }
         case 'toggle-setting': {
           const key = actionEl.dataset.setting;
-          state.familyToggles[key] = !state.familyToggles[key];
-          actionEl.classList.toggle('is-on', state.familyToggles[key]);
-          actionEl.setAttribute('aria-checked', state.familyToggles[key] ? 'true' : 'false');
-          showToast(state.familyToggles[key] ? '设置已开启' : '设置已关闭', 'success');
+          if (!(window.FVCloud && window.FVCloud.isReady() && window.FVCloud.canManageMembers())) {
+            showToast('只有家庭管理员可以修改设置', 'warn');
+            return;
+          }
+          const next = !state.familyToggles[key];
+          state.familyToggles[key] = next;
+          actionEl.classList.toggle('is-on', next);
+          actionEl.setAttribute('aria-checked', next ? 'true' : 'false');
+          window.FVCloud.saveFamilySettings(state.familyToggles).then(function () {
+            showToast(next ? '设置已开启' : '设置已关闭', 'success');
+          }).catch(function (err) {
+            state.familyToggles[key] = !next;
+            actionEl.classList.toggle('is-on', !next);
+            actionEl.setAttribute('aria-checked', !next ? 'true' : 'false');
+            console.error('[家序] 保存家庭设置失败：', err);
+            showToast(cloudError(err), 'error');
+          });
           return;
         }
         case 'invite':
-          copyText('https://jia-xu.family/invite/7d2m-XiaoMan', '邀请链接已复制（演示）');
+          showToast('登录后可以在「家庭成员」里生成邀请链接', 'warn');
           return;
         case 'invite-member': {
           event.preventDefault();
@@ -4516,6 +7216,68 @@
           copyText(actionEl.dataset.code, '邀请码已复制');
           return;
         case 'add-member': openMemberEditor(null); return;
+        case 'create-member-account':
+          event.preventDefault();
+          openCreateMemberAccount(actionEl.dataset.memberId);
+          return;
+        case 'create-member-account-save': {
+          event.preventDefault();
+          if (state.accountCreateBusy || !state.accountCreate) return;
+          const phoneEl = $('#newAccountPhone', overlayRoot);
+          const passEl = $('#newAccountPassword', overlayRoot);
+          const roleEl = $('#newAccountRole', overlayRoot);
+          const phone = phoneEl ? phoneEl.value.trim() : '';
+          const password = passEl ? passEl.value : '';
+          const role = roleEl ? roleEl.value : 'member';
+          if (!/^\+?\d{6,15}$/.test(phone.replace(/[\s-]/g, ''))) {
+            showToast('请填写正确的手机号', 'warn');
+            if (phoneEl) phoneEl.focus();
+            return;
+          }
+          if (password.length < 6) {
+            showToast('密码至少需要 6 位', 'warn');
+            if (passEl) passEl.focus();
+            return;
+          }
+          state.accountCreateBusy = true;
+          window.FVCloud.createMemberAccount({
+            memberId: state.accountCreate.memberId,
+            phone: phone,
+            password: password,
+            role: role
+          }).then(function () {
+            showToast('账号已创建，可以用手机号登录了', 'success');
+            state.accountCreate = null;
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 创建成员账号失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.accountCreateBusy = false;
+          });
+          return;
+        }
+        case 'manage-role':
+          event.preventDefault();
+          openRoleEditor(actionEl.dataset.memberId);
+          return;
+        case 'member-role-save': {
+          event.preventDefault();
+          if (state.roleBusy || !state.roleEdit) return;
+          const checked = $('input[name="memberRole"]:checked', overlayRoot);
+          if (!checked) { showToast('请选择角色', 'warn'); return; }
+          state.roleBusy = true;
+          window.FVCloud.setMemberRole(state.roleEdit.memberId, checked.value).then(function () {
+            showToast('成员角色已更新', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 设置成员角色失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.roleBusy = false;
+          });
+          return;
+        }
         case 'edit-member': openMemberEditor(actionEl.dataset.memberId); return;
         case 'birthday-calendar': setBirthdayCalendar(actionEl.dataset.calendar); return;
         case 'open-member': {
@@ -4527,6 +7289,22 @@
           }
           return;
         }
+        case 'open-health': {
+          const owner = actionEl.dataset.owner;
+          closeLayer(false);
+          if (owner) state.growthChild = owner;
+          navigate('growth');
+          window.setTimeout(function () {
+            const section = $('.growth-health');
+            if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 60);
+          return;
+        }
+        case 'open-reminder-page':
+          event.preventDefault();
+          closeLayer(false);
+          navigate('reminders');
+          return;
         case 'member-color': {
           if (!state.memberEdit) return;
           state.memberEdit.color = actionEl.dataset.color;
@@ -4562,9 +7340,9 @@
           });
           return;
         }
-        case 'manage-storage': showToast('演示模式：正式版会在「家庭设置」中提供空间清理建议', 'default'); return;
+        case 'manage-storage': showToast('空间清理建议还在开发中', 'default'); return;
         case 'profile-storage': closeLayer(false); navigate('family'); return;
-        case 'demo-link': showToast('演示模式：' + (actionEl.dataset.context || '相关页面') + '会在正式版中打开对应网盘链接', 'warn'); return;
+        case 'demo-link': showToast((actionEl.dataset.context || '这个入口') + '还在开发中', 'warn'); return;
         case 'search-chip': {
           const input = $('#paletteInput');
           if (input) {
@@ -4587,10 +7365,37 @@
           return;
         }
         case 'family-switch':
-          navigate('family');
+          openFamilySwitcher();
           return;
+        case 'switch-family': {
+          const familyId = actionEl.dataset.familyId;
+          if (!familyId) return;
+          window.FVCloud.switchFamily(familyId).then(function () {
+            closeLayer(false);
+            navigate('home');
+            showToast('已切换家庭', 'success');
+          }).catch(function (err) {
+            console.error('[家序] 切换家庭失败：', err);
+            showToast(cloudError(err), 'error');
+          });
+          return;
+        }
+        case 'create-family': {
+          const input = $('#newFamilyName', overlayRoot);
+          const name = input ? input.value.trim() : '';
+          if (!name) { showToast('请填写家庭名称', 'warn'); if (input) input.focus(); return; }
+          window.FVCloud.createFamily(name, (DATA.currentUser && DATA.currentUser.name) || null).then(function () {
+            closeLayer(false);
+            navigate('home');
+            showToast('已创建并切换到新家庭', 'success');
+          }).catch(function (err) {
+            console.error('[家序] 创建家庭失败：', err);
+            showToast(cloudError(err), 'error');
+          });
+          return;
+        }
         case 'manage-categories':
-          showToast('演示模式：分类可在家庭设置中自定义', 'default');
+          showToast('分类自定义还在开发中', 'default');
           return;
         case 'open-note': event.preventDefault(); openNoteEditor(actionEl.dataset.noteId); return;
         case 'new-note': event.preventDefault(); openNoteEditor(null); return;
@@ -4619,6 +7424,20 @@
         case 'note-color-apply': event.preventDefault(); applyNoteColor(actionEl.dataset.color); return;
         case 'note-table': event.preventDefault(); insertNoteTable(); return;
         case 'note-lightbox-close': event.preventDefault(); closeNoteLightbox(); return;
+        case 'note-lightbox-prev': event.preventDefault(); stepNoteLightbox(-1); return;
+        case 'note-lightbox-next': event.preventDefault(); stepNoteLightbox(1); return;
+        case 'note-lightbox-download': event.preventDefault(); downloadNoteLightbox(); return;
+        case 'table-append-row': event.preventDefault(); tableAction('row-append'); return;
+        case 'table-append-col': event.preventDefault(); tableAction('col-append'); return;
+        case 'table-corner': event.preventDefault(); toggleTableMenu(); return;
+        case 'table-row-before': event.preventDefault(); tableAction('row-before'); return;
+        case 'table-row-after': event.preventDefault(); tableAction('row-after'); return;
+        case 'table-col-before': event.preventDefault(); tableAction('col-before'); return;
+        case 'table-col-after': event.preventDefault(); tableAction('col-after'); return;
+        case 'table-row-delete': event.preventDefault(); tableAction('row-delete'); return;
+        case 'table-col-delete': event.preventDefault(); tableAction('col-delete'); return;
+        case 'table-header': event.preventDefault(); tableAction('header'); return;
+        case 'table-delete': event.preventDefault(); tableAction('delete'); return;
         case 'note-image': {
           event.preventDefault();
           const input = $('#neImageInput', overlayRoot);
@@ -4691,6 +7510,15 @@
       target.value = '';
       return;
     }
+    if (target.id === 'ocrFile') {
+      const files = Array.from(target.files || []);
+      if (files.length) {
+        addOcrFiles(files);
+        runOcr();
+      }
+      target.value = '';
+      return;
+    }
     if (target.matches('[data-filter]')) {
       const key = target.dataset.filter;
       state.library[key] = target.value;
@@ -4698,15 +7526,8 @@
       return;
     }
     if (target.id === 'vaultFile' || target.id === 'plainFile') {
-      const file = target.files && target.files[0];
-      if (file) {
-        state.addFile = file;
-        updateFileHost();
-        const titleInput = $('#addTitle', overlayRoot);
-        if (titleInput && !titleInput.value.trim()) {
-          titleInput.value = String(file.name || '').replace(/\.[^.]+$/, '').slice(0, 80);
-        }
-      }
+      addFilesToState(Array.from(target.files || []));
+      target.value = '';
       return;
     }
     if (target.id === 'neImageInput') {
@@ -4787,6 +7608,12 @@
   }
 
   function handleKeydown(event) {
+    const noteLightbox = $('#neLightbox', overlayRoot);
+    if (noteLightbox && !noteLightbox.hidden) {
+      if (event.key === 'Escape') { event.preventDefault(); closeNoteLightbox(); return; }
+      if (event.key === 'ArrowLeft') { event.preventDefault(); stepNoteLightbox(-1); return; }
+      if (event.key === 'ArrowRight') { event.preventDefault(); stepNoteLightbox(1); return; }
+    }
     const paletteOpen = !!$('.palette-layer', overlayRoot);
     if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
@@ -4836,6 +7663,19 @@
     if (patch.members) { members = patch.members; DATA.members = members; }
     if (patch.categories) { categories = patch.categories; DATA.categories = categories; }
     if (patch.notes) { notes = patch.notes; DATA.notes = notes; }
+    if (patch.growthRecords) { growthRecords = patch.growthRecords; DATA.growthRecords = growthRecords; }
+    if (patch.healthEvents) { healthEvents = patch.healthEvents; DATA.healthEvents = healthEvents; }
+    if (patch.birthdayRecipients) { birthdayRecipients = patch.birthdayRecipients; DATA.birthdayRecipients = birthdayRecipients; }
+    if (patch.relatives) { relatives = patch.relatives; DATA.relatives = relatives; }
+    if (patch.familySettings) {
+      DATA.familySettings = patch.familySettings;
+      state.familyToggles = {
+        memberAdd: patch.familySettings.memberAdd !== false,
+        privateLinks: patch.familySettings.privateLinks !== false,
+        expiryReminder: patch.familySettings.expiryReminder !== false,
+        deviceVerify: patch.familySettings.deviceVerify === true
+      };
+    }
     if (patch.members || patch.categories) {
       state.library.member = 'all';
       state.library.category = 'all';
@@ -4868,6 +7708,65 @@
       memberId: DATA.currentUser && DATA.currentUser.memberId
     };
   };
+
+  /* ---------- 资料标题悬停显示全名 ---------- */
+
+  var assetTitleTip = null;
+  var assetTitleTipTarget = null;
+
+  function hideAssetTitleTip() {
+    assetTitleTipTarget = null;
+    if (assetTitleTip) assetTitleTip.classList.remove('is-visible');
+  }
+
+  function showAssetTitleTip(titleEl) {
+    var text = (titleEl.textContent || '').trim();
+    if (!text) return;
+    // 只有被截断的标题才需要提示。
+    var truncated = titleEl.scrollHeight > titleEl.clientHeight + 1 ||
+      titleEl.scrollWidth > titleEl.clientWidth + 1;
+    if (!truncated) { hideAssetTitleTip(); return; }
+    if (!assetTitleTip || !document.body.contains(assetTitleTip)) {
+      assetTitleTip = document.createElement('div');
+      assetTitleTip.className = 'asset-title-tip';
+      assetTitleTip.setAttribute('role', 'tooltip');
+      document.body.appendChild(assetTitleTip);
+    }
+    assetTitleTipTarget = titleEl;
+    assetTitleTip.textContent = text;
+    assetTitleTip.classList.add('is-visible');
+    var rect = titleEl.getBoundingClientRect();
+    var tipRect = assetTitleTip.getBoundingClientRect();
+    var gap = 8;
+    var left = rect.left + rect.width / 2 - tipRect.width / 2;
+    left = Math.max(10, Math.min(left, window.innerWidth - tipRect.width - 10));
+    var top = rect.top - tipRect.height - gap;
+    if (top < 10) top = rect.bottom + gap;
+    assetTitleTip.style.left = Math.round(left) + 'px';
+    assetTitleTip.style.top = Math.round(top) + 'px';
+  }
+
+  document.addEventListener('mouseover', function (event) {
+    var target = event.target;
+    var titleEl = target && target.closest ? target.closest('.asset-title, .asset-row-title') : null;
+    if (titleEl) {
+      if (titleEl !== assetTitleTipTarget) showAssetTitleTip(titleEl);
+      return;
+    }
+    hideAssetTitleTip();
+  });
+
+  document.addEventListener('mouseout', function (event) {
+    var target = event.target;
+    var titleEl = target && target.closest ? target.closest('.asset-title, .asset-row-title') : null;
+    if (!titleEl) return;
+    var related = event.relatedTarget;
+    if (related && titleEl.contains(related)) return;
+    hideAssetTitleTip();
+  });
+
+  document.addEventListener('scroll', hideAssetTitleTip, true);
+  window.addEventListener('resize', hideAssetTitleTip);
 
   /* ---------- Boot ---------- */
 

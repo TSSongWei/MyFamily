@@ -21,3 +21,13 @@ Thumbs.db
 
 # CloudBase 部署产物
 dist/
+
+# 本地云函数密钥配置
+cloudbaserc.local.json
+
+# 本地 HTTPS 证书
+scripts/.certs/
+
+# 家庭个人数据与说明（不入公开仓库）
+supabase/seed-child-health.sql
+docs/

@@ -76,6 +76,7 @@
    * @returns {{ blob: Blob, salt: Uint8Array, iv: Uint8Array, iterations: number }}
    */
   async function encryptFile(file, passphrase) {
+    if (!(window.crypto && window.crypto.subtle)) throw new Error('SECURE_CONTEXT_REQUIRED');
     if (!(file instanceof Blob)) throw new Error('FILE_REQUIRED');
     if (!normalizePassphrase(passphrase) || normalizePassphrase(passphrase).length < 8) {
       throw new Error('PASSPHRASE_TOO_SHORT');
@@ -113,6 +114,7 @@
    * @returns {Promise<Blob>}
    */
   async function decryptFile(blob, passphrase) {
+    if (!(window.crypto && window.crypto.subtle)) throw new Error('SECURE_CONTEXT_REQUIRED');
     const bytes = new Uint8Array(await blob.arrayBuffer());
     if (bytes.length <= HEADER_BYTES) throw new Error('INVALID_PACKAGE');
     if (MAGIC.some((byte, index) => bytes[index] !== byte)) throw new Error('INVALID_MAGIC');

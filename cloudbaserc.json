@@ -9,6 +9,14 @@
       "runtime": "Nodejs24.11",
       "handler": "index.main",
       "installDependency": false
+    },
+    {
+      "name": "ocr",
+      "timeout": 20,
+      "memorySize": 1024,
+      "runtime": "Nodejs24.11",
+      "handler": "index.main",
+      "installDependency": false
     }
   ]
 }

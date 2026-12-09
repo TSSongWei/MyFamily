@@ -34,13 +34,11 @@
 
       <button class="family-switcher" type="button" data-action="family-switch">
         <span class="family-avatar-stack" aria-hidden="true">
-          <i style="--a:#DCE9DF;--c:#36624F">序</i>
-          <i style="--a:#E8EFF5;--c:#56728F">屿</i>
-          <i style="--a:#F5E6DB;--c:#A96547">满</i>
+          <i style="--a:#DCE9DF;--c:#36624F">家</i>
         </span>
         <span class="family-switcher-text">
-          <strong>小满一家</strong>
-          <small>家庭空间 · 5 位成员</small>
+          <strong>家庭空间</strong>
+          <small>登录后同步</small>
         </span>
         <span class="family-switcher-chevron" data-icon="chevron-down"></span>
       </button>
@@ -52,7 +50,7 @@
         </button>
         <button class="nav-item" type="button" data-view="library">
           <span data-icon="library"></span><span>资料库</span>
-          <span class="nav-count" id="navAssetCount">26</span>
+          <span class="nav-count" id="navAssetCount">0</span>
         </button>
         <button class="nav-item" type="button" data-view="growth">
           <span data-icon="sprout"></span><span>成长时光</span>
@@ -85,14 +83,14 @@
         <div class="storage-mini">
           <div class="storage-mini-head">
             <span>存储空间</span>
-            <strong>312 MB <em>/ 1 GB</em></strong>
+            <strong>0 MB <em>/ 1 GB</em></strong>
           </div>
-          <div class="storage-track"><span style="width:31%"></span></div>
-          <small>8 个加密包 · 仅自己可见</small>
+          <div class="storage-track"><span style="width:0%"></span></div>
+          <small>登录后同步存储用量</small>
         </div>
         <button class="user-chip" type="button" data-action="open-profile">
-          <span class="avatar avatar-md" style="--a:#DCE9DF;--c:#36624F">序</span>
-          <span><strong>林序</strong><small>家庭管理员</small></span>
+          <span class="avatar avatar-md" style="--a:#DCE9DF;--c:#36624F">访</span>
+          <span><strong>未登录</strong><small>请先登录</small></span>
           <span class="user-chip-more" data-icon="more"></span>
         </button>
       </div>
@@ -128,7 +126,7 @@
             <span data-icon="bell"></span>
             <i class="notification-dot"></i>
           </button>
-          <button class="avatar avatar-sm topbar-avatar" style="--a:#DCE9DF;--c:#36624F" type="button" data-action="open-profile" aria-label="账户菜单">序</button>
+          <button class="avatar avatar-sm topbar-avatar" style="--a:#DCE9DF;--c:#36624F" type="button" data-action="open-profile" aria-label="账户菜单">访</button>
         </div>
       </header>
 
@@ -162,6 +160,7 @@
   <script src="assets/data.js"></script>
   <script src="assets/vendor/solarlunar.min.js"></script>
   <script src="assets/lunar.js"></script>
+  <script src="assets/vendor/fflate.js"></script>
   <script src="supabase/client/vault-core.js"></script>
   <script src="assets/app.js"></script>
   <script src="assets/cloud.js"></script>

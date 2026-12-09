@@ -739,6 +739,7 @@
         name: fileDisplayName,
         size: humanBytes(size)
       } : null,
+      sizeBytes: size,
       size: size ? humanBytes(size) : (isVault ? '加密包' : isFile ? '文件' : '网盘'),
       views: 0,
       thumb: null,

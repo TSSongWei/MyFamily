@@ -46,7 +46,8 @@
     view: 'home',
     lastFocus: null,
     library: {
-      scope: 'all', query: '', member: 'all', category: 'all', status: 'all', mode: 'grid'
+      scope: 'all', query: '', member: 'all', category: 'all', status: 'all',
+      mode: 'grid', modeTouched: false, sort: 'recent', limit: 24
     },
     growthChild: null,
     addMode: 'link',
@@ -718,7 +719,7 @@
   function filteredAssets() {
     const l = state.library;
     const query = l.query.trim().toLowerCase();
-    return assets.filter((asset) => {
+    const list = assets.filter((asset) => {
       if (l.scope !== 'all' && asset.space !== l.scope) return false;
       if (l.member !== 'all' && asset.ownerId !== l.member) return false;
       if (l.category !== 'all' && asset.categoryId !== l.category) return false;
@@ -738,12 +739,18 @@
         if (!haystack.includes(query)) return false;
       }
       return true;
-    }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    });
+    const sort = state.library.sort || 'recent';
+    if (sort === 'name') return list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN'));
+    if (sort === 'expiry') return list.sort((a, b) => String(a.expiry || '9999-12-31').localeCompare(String(b.expiry || '9999-12-31')));
+    if (sort === 'size') return list.sort((a, b) => (Number(b.sizeBytes) || 0) - (Number(a.sizeBytes) || 0));
+    return list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   }
 
   function renderLibrary() {
     const l = state.library;
     const allCount = assets.length;
+    if (!l.modeTouched && allCount > 24) l.mode = 'list';
     const lifeCount = assets.filter((a) => a.space === 'life').length;
     const workCount = assets.filter((a) => a.space === 'work').length;
     const isFiltered = activeFilterCount() > 0;
@@ -804,6 +811,14 @@
                   '<option value="permanent"' + (l.status === 'permanent' ? ' selected' : '') + '>长期有效</option>' +
                 '</select>' +
               '</label>' +
+              '<label class="filter-field"><span class="filter-label">排序</span>' +
+                '<select class="select-control" data-filter="sort" aria-label="排序方式">' +
+                  '<option value="recent"' + (l.sort === 'recent' ? ' selected' : '') + '>最近归档</option>' +
+                  '<option value="name"' + (l.sort === 'name' ? ' selected' : '') + '>名称</option>' +
+                  '<option value="expiry"' + (l.sort === 'expiry' ? ' selected' : '') + '>到期时间</option>' +
+                  '<option value="size"' + (l.sort === 'size' ? ' selected' : '') + '>文件大小</option>' +
+                '</select>' +
+              '</label>' +
               (isFiltered ? '<button class="filter-reset" type="button" data-action="reset-filters">' + icon('close', 12) + '清除筛选</button>' : '') +
             '</div>' +
           '</div>' +
@@ -830,11 +845,14 @@
   function libraryResultsHTML() {
     const results = filteredAssets();
     const l = state.library;
+    const limit = Math.max(24, Number(l.limit) || 24);
+    const visible = results.slice(0, limit);
     const chips = activeFilterChipsHTML();
+    const sortLabel = { recent: '按最近归档', name: '按名称', expiry: '按到期时间', size: '按文件大小' }[l.sort] || '按最近归档';
     const body = results.length
       ? (l.mode === 'list'
-        ? '<div class="library-list">' + results.map(assetRowHTML).join('') + '</div>'
-        : '<div class="library-grid">' + results.map((a, i) => assetCardHTML(a, i)).join('') + '</div>')
+        ? '<div class="library-list">' + visible.map(assetRowHTML).join('') + '</div>'
+        : '<div class="library-grid">' + visible.map((a, i) => assetCardHTML(a, i)).join('') + '</div>')
       : '<div class="empty-state">' +
           '<span class="empty-icon">' + icon('search', 23) + '</span>' +
           '<h3>没有找到符合条件的资料</h3>' +
@@ -843,12 +861,17 @@
         '</div>';
 
     return '<div class="library-summary">' +
-      '<div class="library-summary-copy"><span>共找到 <strong>' + results.length + '</strong> 份资料</span>' +
+      '<div class="library-summary-copy"><span>共找到 <strong>' + results.length + '</strong> 份资料' +
+        (results.length > visible.length ? ' · 已显示 ' + visible.length : '') + '</span>' +
         (chips ? '<span class="active-filters">' + chips + '</span>' : '') +
       '</div>' +
-      '<span class="library-sort">' + icon('sort-desc', 12) + ' 按最近归档</span>' +
+      '<span class="library-sort">' + icon('sort-desc', 12) + ' ' + sortLabel + '</span>' +
     '</div>' + body +
-      (results.length ? '<div class="library-more-hint">' + icon('check-circle', 12) + ' 已显示全部 ' + results.length + ' 份资料 · 网盘文件不占用本地空间</div>' : '');
+      (results.length
+        ? (results.length > visible.length
+          ? '<div class="library-more-hint"><button class="btn btn-outline btn-sm" type="button" data-action="library-more">' + icon('chevron-down', 12) + ' 加载更多（还有 ' + (results.length - visible.length) + ' 份）</button></div>'
+          : '<div class="library-more-hint">' + icon('check-circle', 12) + ' 已显示全部 ' + results.length + ' 份资料 · 网盘文件不占用本地空间</div>')
+        : '');
   }
 
   function updateLibraryResults() {
@@ -875,6 +898,8 @@
     state.library.category = 'all';
     state.library.status = 'all';
     state.library.scope = 'all';
+    state.library.sort = 'recent';
+    state.library.limit = 24;
     if (state.view === 'library') render();
   }
 
@@ -4517,7 +4542,7 @@
           '<div class="page-eyebrow">REMINDERS · KEPT IN STEP</div>' +
           '<h1 class="page-title">提醒管理 <em>/</em> 生日、收件人和推送</h1>' +
           '<p class="page-sub">小家庭的生日全员提醒；亲人的生日只提醒关注她的家人。默认提前 7 天、1 天和当天 09:00。</p>' +
-          (canManage ? '' : '<p class="field-hint">所有家庭成员都可以新增、编辑和删除亲人；生日提醒只发给关注她的人。</p>') +
+          (canManage ? '' : '<p class="field-hint">亲人的生日全家都可以新增和修改；家人的生日提醒由管理员维护。</p>') +
         '</div>' +
         '<div class="page-actions">' +
           (cloudReady ? '<button class="btn btn-primary" type="button" data-action="add-relative">' + icon('plus', 14) + '添加亲人</button>' : '') +
@@ -4560,7 +4585,7 @@
       return;
     }
     if (!(typeof window.FVCloud.canManageMembers === 'function' && window.FVCloud.canManageMembers())) {
-      showToast('只有家庭管理员可以修改提醒', 'warn');
+      showToast('家人的生日提醒由管理员维护', 'warn');
       return;
     }
     const member = members.find(function (m) { return m.id === memberId; });
@@ -6673,25 +6698,33 @@
         }
         case 'set-library-scope': {
           state.library.scope = actionEl.dataset.scope;
+          state.library.limit = 24;
           $$('.scope-tab', viewRoot).forEach((el) => el.classList.toggle('is-active', el === actionEl));
           updateLibraryResults();
           return;
         }
         case 'set-library-mode': {
           state.library.mode = actionEl.dataset.mode;
+          state.library.modeTouched = true;
           $$('.view-switch button', viewRoot).forEach((el) => el.classList.toggle('is-active', el === actionEl));
           updateLibraryResults();
           return;
         }
+        case 'library-more':
+          state.library.limit = Math.max(24, Number(state.library.limit) || 24) + 24;
+          updateLibraryResults();
+          return;
         case 'reset-filters': resetLibraryFilters(); return;
         case 'clear-library-search':
           state.library.query = '';
+          state.library.limit = 24;
           if ($('#librarySearch')) $('#librarySearch').value = '';
           updateLibraryResults();
           return;
         case 'clear-filter': {
           const key = actionEl.dataset.filter;
           state.library[key] = key === 'query' ? '' : 'all';
+          state.library.limit = 24;
           render();
           return;
         }
@@ -7521,6 +7554,7 @@
     if (target.matches('[data-filter]')) {
       const key = target.dataset.filter;
       state.library[key] = target.value;
+      state.library.limit = 24;
       updateLibraryResults();
       return;
     }
@@ -7541,6 +7575,7 @@
     const target = event.target;
     if (target.id === 'librarySearch') {
       state.library.query = target.value;
+      state.library.limit = 24;
       updateLibraryResults();
       return;
     }

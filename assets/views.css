@@ -2507,3 +2507,13 @@
   .growth-cover-content { grid-template-columns: 1fr; }
   .cover-card { height: 200px; }
 }
+
+/* 三张内容卡再降低高度 */
+.growth-cover-content .cover-card { height: 150px; }
+.cover-stat-growth { min-height: 72px; }
+.cover-stat-growth strong { font-size: 15px; }
+.cover-growth-label { font-size: 7.5px; }
+.cover-growth-meta { font-size: 8px; }
+@media (max-width: 900px) {
+  .growth-cover-content .cover-card { height: 145px; }
+}

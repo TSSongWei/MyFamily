@@ -1247,6 +1247,7 @@
   function renderHealthSection(child, member) {
     // 没有真实孩子资料时不展示疫苗推算，避免整页显示成“到期未接种”。
     if (child.demo) return '';
+    const cloudReady = !!(window.FVCloud && window.FVCloud.isReady());
     const records = healthEvents.filter(function (r) { return r.memberId === child.memberId; });
     const plan = computeHealthPlan(member, records);
     const head = '<div class="section-head">' +

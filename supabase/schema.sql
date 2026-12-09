@@ -187,6 +187,7 @@ create table if not exists public.relatives (
   push_member_ids uuid[],
   reminder_offsets integer[] not null default '{-7,-1,0}',
   remind_time time not null default '09:00',
+  created_by uuid references auth.users (id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -198,6 +199,8 @@ alter table public.relatives
   add column if not exists reminder_offsets integer[] not null default '{-7,-1,0}';
 alter table public.relatives
   add column if not exists remind_time time not null default '09:00';
+alter table public.relatives
+  add column if not exists created_by uuid references auth.users (id) on delete set null default auth.uid();
 
 -- ---------- Family settings（家庭开关） ----------
 create table if not exists public.family_settings (
@@ -1356,10 +1359,24 @@ create policy "relatives read family"
   using (public.is_family_member(family_id));
 
 drop policy if exists "relatives manage admins" on public.relatives;
-create policy "relatives manage admins"
-  on public.relatives for all to authenticated
-  using (public.is_family_admin(family_id))
-  with check (public.is_family_admin(family_id));
+drop policy if exists "relatives insert members" on public.relatives;
+create policy "relatives insert members"
+  on public.relatives for insert to authenticated
+  with check (
+    public.is_family_member(family_id)
+    and created_by = auth.uid()
+  );
+
+drop policy if exists "relatives update family" on public.relatives;
+create policy "relatives update family"
+  on public.relatives for update to authenticated
+  using (public.is_family_member(family_id))
+  with check (public.is_family_member(family_id));
+
+drop policy if exists "relatives delete family" on public.relatives;
+create policy "relatives delete family"
+  on public.relatives for delete to authenticated
+  using (public.is_family_member(family_id));
 
 drop policy if exists "family settings read family" on public.family_settings;
 create policy "family settings read family"

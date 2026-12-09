@@ -812,7 +812,8 @@
       reminderOffsets: Array.isArray(row.reminder_offsets) && row.reminder_offsets.length
         ? row.reminder_offsets.map(Number)
         : [-7, -1, 0],
-      remindTime: String(row.remind_time || '09:00').slice(0, 5)
+      remindTime: String(row.remind_time || '09:00').slice(0, 5),
+      createdBy: row.created_by || null
     };
   }
 

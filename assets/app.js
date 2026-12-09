@@ -4477,6 +4477,7 @@
       const nextText = next
         ? formatDate(next.date) + ' · ' + (next.daysLeft === 0 ? '今天' : (next.daysLeft > 0 ? '还有 ' + next.daysLeft + ' 天' : '已过'))
         : '';
+      const canEditRelative = canFollow;
       const followedByMe = !!myMemberId && (relative.pushMemberIds || []).indexOf(myMemberId) !== -1;
       const followChip = myMemberId
         ? '<span class="rm-chip ' + (followedByMe ? 'is-self' : 'is-muted') + '">' + (followedByMe ? '我关注' : '我未关注') + '</span>'
@@ -4490,7 +4491,7 @@
           '<div class="rm-meta"><span class="rm-label">收件人</span>' + recipientHTML + '</div>' +
         '</div>' +
         '<span class="rm-actions">' +
-          (canManage
+          (canEditRelative
             ? '<button class="btn btn-ghost btn-sm" type="button" data-action="edit-relative" data-relative-id="' + esc(relative.id) + '">' + icon('edit', 12) + '编辑</button>'
             : '') +
           (canFollow
@@ -4516,10 +4517,10 @@
           '<div class="page-eyebrow">REMINDERS · KEPT IN STEP</div>' +
           '<h1 class="page-title">提醒管理 <em>/</em> 生日、收件人和推送</h1>' +
           '<p class="page-sub">小家庭的生日全员提醒；亲人的生日只提醒关注她的家人。默认提前 7 天、1 天和当天 09:00。</p>' +
-          (canManage ? '' : '<p class="field-hint">当前账号是普通成员：可以查看提醒、在亲人卡片上设置关注；新增和编辑需要家庭管理员。</p>') +
+          (canManage ? '' : '<p class="field-hint">所有家庭成员都可以新增、编辑和删除亲人；生日提醒只发给关注她的人。</p>') +
         '</div>' +
         '<div class="page-actions">' +
-          (canManage ? '<button class="btn btn-primary" type="button" data-action="add-relative">' + icon('plus', 14) + '添加亲人</button>' : '') +
+          (cloudReady ? '<button class="btn btn-primary" type="button" data-action="add-relative">' + icon('plus', 14) + '添加亲人</button>' : '') +
           (canManage ? '<button class="btn btn-outline" type="button" data-action="push-settings">' + icon('key', 14) + '微信推送</button>' : '') +
           '<button class="btn ' + (canManage ? 'btn-outline' : 'btn-primary') + '" type="button" data-action="reminder-center">' + icon('bell', 14) + '提醒中心</button>' +
         '</div>' +
@@ -4537,7 +4538,7 @@
       '</section>' +
       '<section class="section">' +
         '<div class="section-head"><div class="section-title-wrap"><div class="section-eyebrow">RELATIVES</div><h2 class="section-title">亲人 <span class="section-count">仅生日提醒 · 不占家庭名额</span></h2></div>' +
-          (canManage ? '<button class="btn btn-primary btn-sm" type="button" data-action="add-relative">' + icon('plus', 14) + '添加亲人</button>' : '') +
+          (cloudReady ? '<button class="btn btn-primary btn-sm" type="button" data-action="add-relative">' + icon('plus', 14) + '添加亲人</button>' : '') +
         '</div>' +
         (relativeCards
           ? '<div class="reminder-manage-list">' + relativeCards + '</div>'
@@ -4666,13 +4667,10 @@
       showToast('登录后才能管理亲人', 'warn');
       return;
     }
-    if (!(typeof window.FVCloud.canManageMembers === 'function' && window.FVCloud.canManageMembers())) {
-      showToast('只有家庭管理员可以编辑亲人', 'warn');
-      return;
-    }
     const relative = relativeId
       ? relatives.find(function (r) { return r.id === relativeId; })
       : null;
+    if (relativeId && !relative) return;
     state.relativeCalendar = relative ? relative.birthdayCalendar : 'lunar';
     state.relativeFormId = relative ? relative.id : null;
     state.relativeBusy = false;

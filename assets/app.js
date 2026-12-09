@@ -1272,6 +1272,23 @@
     const archiveHTML = archiveRows.length
       ? archiveRows.map(archiveRowHTML).join('')
       : '<div class="health-archive-empty">还没有' + (archiveKind === 'checkup' ? '体检' : '疫苗') + '记录。</div>';
+    const dismissedForMember = healthDismissals
+      .filter(function (d) { return d.memberId === child.memberId; })
+      .sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
+    const dismissedSection = dismissedForMember.length
+      ? '<details class="health-dismissed">' +
+          '<summary>已忽略 ' + dismissedForMember.length + ' 项</summary>' +
+          '<div class="health-dismissed-list">' +
+            dismissedForMember.map(function (d) {
+              const label = d.title + (d.dose ? ' · 第 ' + d.dose + ' 剂' : '');
+              return '<div class="health-dismissed-row">' +
+                '<span><strong>' + esc(label) + '</strong><small>' + (d.kind === 'checkup' ? '儿保体检' : '疫苗') + '</small></span>' +
+                '<button class="btn btn-ghost btn-sm" type="button" data-action="health-restore" data-id="' + esc(d.id) + '">恢复</button>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+        '</details>'
+      : '';
 
     return '<section class="growth-health">' +
       head +
@@ -1300,6 +1317,7 @@
         '</div>' +
         '<div class="health-archive-list">' + archiveHTML + '</div>' +
       '</section>' +
+      dismissedSection +
       '<p class="health-disclaimer">' + icon('info', 11) + ' 按国家免疫规划（2025 版）和广东省 0–6 岁儿童健康管理时间推算，仅作家庭提醒；补种时间请以接种门诊和儿保医生的安排为准。</p>' +
     '</section>';
   }
@@ -6963,6 +6981,15 @@
           event.preventDefault();
           state.healthArchiveKind = actionEl.dataset.kind === 'checkup' ? 'checkup' : 'vaccine';
           render();
+          return;
+        case 'health-restore':
+          event.preventDefault();
+          window.FVCloud.restoreHealthItem(actionEl.dataset.id).then(function () {
+            showToast('已恢复到待接种', 'success');
+          }).catch(function (err) {
+            console.error('[家序] 恢复待接种失败：', err);
+            showToast(cloudError(err), 'error');
+          });
           return;
         case 'health-choice':
           event.preventDefault();

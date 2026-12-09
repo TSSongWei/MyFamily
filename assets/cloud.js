@@ -836,10 +836,12 @@
 
   function mapHealthDismissal(row) {
     return {
+      id: row.id,
       memberId: row.member_id,
       kind: row.kind === 'checkup' ? 'checkup' : 'vaccine',
       title: row.title || '',
-      dose: row.dose == null ? null : Number(row.dose)
+      dose: row.dose == null ? null : Number(row.dose),
+      createdAt: row.created_at || null
     };
   }
 
@@ -980,6 +982,14 @@
     if (result.error && !/duplicate key|23505/i.test(result.error.message || '')) {
       throw result.error;
     }
+    await reloadContext();
+  }
+
+  async function restoreHealthItem(id) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    if (!id) throw new Error('HEALTH_ITEM_REQUIRED');
+    const result = await client.from('child_health_dismissals').delete().eq('id', id);
+    if (result.error) throw result.error;
     await reloadContext();
   }
 
@@ -1789,6 +1799,7 @@
     deleteGrowthRecord: deleteGrowthRecord,
     saveHealthEvent: saveHealthEvent,
     dismissHealthItem: dismissHealthItem,
+    restoreHealthItem: restoreHealthItem,
     deleteHealthEvent: deleteHealthEvent,
     saveBirthdaySettings: saveBirthdaySettings,
     saveRelative: saveRelative,

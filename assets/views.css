@@ -2523,3 +2523,24 @@
 .cover-card-body::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .cover-todo-list { scrollbar-width: none; -ms-overflow-style: none; }
 .cover-todo-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* 统计行更紧凑 */
+.growth-cover-stats { gap: 6px; margin-top: 6px; }
+.cover-stat, .cover-stat-mini, .cover-stat-growth { padding: 5px 10px; }
+.cover-stat strong { font-size: 15px; }
+.cover-stat span { font-size: 7.5px; }
+.cover-stat-growth { min-height: 0; gap: 0; }
+.cover-stat-growth strong { font-size: 14px; }
+.cover-growth-label { font-size: 7px; }
+.cover-growth-meta { font-size: 7.5px; }
+
+/* 历史记录收紧并顶满卡片 */
+.cover-card-head { padding-bottom: 4px; margin-bottom: 4px; }
+.cover-card-history .cover-card-body { padding-top: 0; }
+.cover-card-history .measure-timeline { margin-top: 0; }
+.cover-card-history .measure-timeline .measure-row { grid-template-columns: 52px minmax(0, 1fr) 10px; gap: 6px; padding: 4px 6px; }
+.cover-card-history .measure-date strong { font-size: 9px; }
+.cover-card-history .measure-date small { font-size: 7px; }
+.cover-card-history .measure-value strong { font-size: 11px; }
+.cover-card-history .measure-value small { font-size: 7px; }
+.cover-card-history .measure-delta { font-size: 6.5px; }

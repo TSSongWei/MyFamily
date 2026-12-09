@@ -2432,9 +2432,10 @@
       photoWall +
       healthSection +
       '<div class="growth-main growth-main--full">' +
-        '<div class="timeline-head"><div><h2>成长里程碑</h2><p>按时间倒序 · 已发布的成长动态</p></div>' + timelineMore + '</div>' +
-        '<div class="timeline">' + timeline + '</div>' +
-        timelineMoreBtn +
+        '<div class="timeline-head"><div><h2>成长里程碑</h2><p>按时间倒序 · 已发布的成长动态</p></div></div>' +
+        (child.milestones.length
+          ? '<div class="timeline">' + milestones + '</div>' + timelineMoreBtn
+          : timeline) +
       '</div>' +
       '<div class="growth-materials-jump">' +
         '<button class="btn btn-outline" type="button" data-action="growth-materials" data-owner="' + esc(child.memberId) + '">' + icon('library', 14) + '查看全部成长资料 ' + icon('arrow-right', 12) + '</button>' +

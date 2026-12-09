@@ -2544,3 +2544,7 @@
 .cover-card-history .measure-value strong { font-size: 11px; }
 .cover-card-history .measure-value small { font-size: 7px; }
 .cover-card-history .measure-delta { font-size: 6.5px; }
+
+/* 历史记录内容不足时上下居中，超出时正常滚动 */
+.cover-card-history .cover-card-body { display: flex; flex-direction: column; }
+.cover-card-history .measure-timeline { margin: auto 0; }

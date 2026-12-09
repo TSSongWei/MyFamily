@@ -21,6 +21,32 @@
     'https://unpkg.com/@supabase/supabase-js@2'
   ];
 
+  const INVITE_KEY = 'fv_pending_invite';
+  const FAMILY_KEY = 'fv_active_family';
+
+  function readStore(key) {
+    try { return localStorage.getItem(key) || ''; } catch (err) { return ''; }
+  }
+
+  function writeStore(key, value) {
+    try {
+      if (value) localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
+    } catch (err) { /* noop */ }
+  }
+
+  // 从 ?invite=token 里取出邀请码并保存，等登录/注册后再接受。
+  function captureInvite() {
+    try {
+      const url = new URL(window.location.href);
+      const token = url.searchParams.get('invite');
+      if (!token) return;
+      writeStore(INVITE_KEY, token);
+      url.searchParams.delete('invite');
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    } catch (err) { /* noop */ }
+  }
+
   let client = null;
   let ctx = null;
   let booting = false;
@@ -87,6 +113,11 @@
     if (/row-level security|permission denied/i.test(message)) return '当前账号没有写入权限，请确认家庭角色。';
     if (/JWT|AUTH_REQUIRED/i.test(message)) return '登录已失效，请刷新页面重新登录。';
     if (/relation .* does not exist|schema cache/i.test(message)) return '数据库表还没建好，请先在 SQL Editor 执行 schema.sql。';
+    if (/INVITE_NOT_FOUND/i.test(message)) return '邀请码不存在。';
+    if (/INVITE_EXPIRED/i.test(message)) return '邀请码已过期，请让家人重新生成。';
+    if (/INVITE_USED/i.test(message)) return '邀请码已经被使用。';
+    if (/MEMBER_ALREADY_LINKED/i.test(message)) return '这个成员已经绑定其他账号。';
+    if (/ACCOUNT_ALREADY_IN_FAMILY/i.test(message)) return '你的账号已经在这个家庭里了。';
     return message || '操作失败，请稍后重试。';
   }
 
@@ -379,12 +410,67 @@
   /* ---------- 数据读取与映射 ---------- */
 
   async function getAccess() {
+    const pinned = readStore(FAMILY_KEY);
+    if (pinned) {
+      const pinnedResult = await client
+        .from('family_access')
+        .select('family_id, role, families(id, name)')
+        .eq('family_id', pinned)
+        .limit(1);
+      if (!pinnedResult.error && pinnedResult.data && pinnedResult.data[0]) {
+        return pinnedResult.data[0];
+      }
+    }
     const result = await client
       .from('family_access')
       .select('family_id, role, families(id, name)')
       .limit(1);
     if (result.error) throw result.error;
     return (result.data && result.data[0]) || null;
+  }
+
+  // 接受待处理的邀请：加入家庭、绑定预设成员，并记住这个家庭。
+  async function acceptPendingInvite() {
+    const token = readStore(INVITE_KEY);
+    if (!token) return null;
+    try {
+      const result = await client.rpc('accept_family_invite', { p_token: token });
+      writeStore(INVITE_KEY, '');
+      if (result.error) {
+        window.__fvInviteError = friendlyError(result.error);
+        return null;
+      }
+      const data = result.data || {};
+      if (data.family_id) writeStore(FAMILY_KEY, data.family_id);
+      window.__fvInviteWelcome = data;
+      return data;
+    } catch (err) {
+      writeStore(INVITE_KEY, '');
+      window.__fvInviteError = '邀请处理失败，请重新打开邀请链接。';
+      return null;
+    }
+  }
+
+  function consumeInviteNotice() {
+    const welcome = window.__fvInviteWelcome || null;
+    const error = window.__fvInviteError || null;
+    window.__fvInviteWelcome = null;
+    window.__fvInviteError = null;
+    if (welcome) return { type: 'welcome', data: welcome };
+    if (error) return { type: 'error', message: error };
+    return null;
+  }
+
+  async function createFamilyInvite(memberId, role) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    if (!canManageMembers()) throw new Error('只有家庭管理员可以生成邀请');
+    const result = await client.rpc('create_family_invite', {
+      p_family_id: ctx.familyId,
+      p_member_id: memberId,
+      p_role: role || 'member'
+    });
+    if (result.error) throw result.error;
+    return result.data;
   }
 
   async function loadContext(user) {
@@ -395,6 +481,8 @@
       .eq('id', user.id)
       .maybeSingle();
     if (!profileResult.error) profile = profileResult.data;
+
+    await acceptPendingInvite();
 
     let access = await getAccess();
     if (!access) {
@@ -1162,6 +1250,7 @@
   /* ---------- 启动 ---------- */
 
   async function boot() {
+    captureInvite();
     const ok = await ensureSdk();
     if (!ok) {
       console.warn('[家序] 无法加载 Supabase SDK，继续使用演示数据。');
@@ -1223,6 +1312,8 @@
     saveMember: saveMember,
     deleteMember: deleteMember,
     canManageMembers: canManageMembers,
+    createFamilyInvite: createFamilyInvite,
+    consumeInviteNotice: consumeInviteNotice,
     refresh: refreshAssets,
     reload: reloadContext,
     signOut: signOut,

@@ -610,9 +610,12 @@
               '</div>'
             : '') +
 
-          '<div class="rail-card">' +
+          '<div class="rail-card rail-card--recent">' +
             '<div class="rail-head"><div class="rail-title">' + icon('eye', 15) + (cloudReady ? ' 最近归档' : ' 最近访问') + '</div><span class="rail-sub">' + (cloudReady ? '按更新时间' : '今天') + '</span></div>' +
             '<div class="recent-access">' + (accessRows || '<div class="rail-empty">还没有资料</div>') + '</div>' +
+          '</div>' +
+
+          '<div class="rail-card rail-card--family">' +
             '<div class="rail-family"><div class="avatar-group">' +
               members.slice(0, 5).map((m) => '<span class="avatar avatar-sm" style="--a:' + m.soft + ';--c:' + m.color + '">' + esc(m.initial) + '</span>').join('') +
             '</div><div class="rail-family-meta"><strong>' + esc(familyName) + '</strong>' + members.length + ' 位成员共同维护</div>' +
@@ -1635,6 +1638,9 @@
           '<span class="avatar avatar-xl" style="--a:' + m.soft + ';--c:' + m.color + '">' + esc(m.initial) + '</span>' +
           '<span class="member-card-tools">' +
             '<span class="member-role-badge">' + esc(ROLE[m.role]) + '</span>' +
+            (canManage && cloudReady && !m.linkedUserId
+              ? '<button class="member-edit-btn" type="button" data-action="invite-member" data-member-id="' + esc(m.id) + '" aria-label="邀请 ' + esc(m.name) + '" title="生成邀请链接">' + icon('link', 12) + '</button>'
+              : '') +
             (canManage ? '<button class="member-edit-btn" type="button" data-action="edit-member" data-member-id="' + esc(m.id) + '" aria-label="编辑 ' + esc(m.name) + '">' + icon('edit', 12) + '</button>' : '') +
           '</span>' +
         '</div>' +
@@ -1689,7 +1695,7 @@
     const invitePanel = '<div class="family-panel">' +
       '<div class="family-panel-head"><div class="family-panel-title">' + icon('users', 15) + ' 邀请新成员</div><span class="pill pill-green">' + adminCount + ' 位管理员</span></div>' +
       (cloudReady
-        ? '<p class="family-panel-sub">邀请登录账号的功能还在开发中。当前可以先添加成员档案，资料就能按归属人整理。</p>' +
+        ? '<p class="family-panel-sub">在成员卡片上点「邀请」生成链接；对方打开链接注册或登录后，会自动加入这个家庭并绑定为该成员。邀请 48 小时内有效。</p>' +
           '<div class="invite-row">' +
             '<span class="invite-row-icon">' + icon('users', 14) + '</span>' +
             '<div><strong>添加成员档案</strong><small>孩子、长辈都可以，不需要登录账号</small></div>' +
@@ -1814,6 +1820,41 @@
     };
     state.memberBusy = false;
     setLayer(memberModalHTML(member), true, '#memberName');
+  }
+
+  function openInviteModal(invite, link) {
+    const name = invite && invite.member_name ? invite.member_name : '这位家人';
+    const expires = invite && invite.expires_at ? new Date(invite.expires_at) : null;
+    const expiresText = expires && !isNaN(expires.getTime())
+      ? expires.toLocaleString('zh-CN', { hour12: false })
+      : '48 小时内';
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal invite-modal" role="dialog" aria-modal="true" aria-label="邀请成员">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">FAMILY INVITE</div>' +
+            '<h2 class="modal-title">邀请 ' + esc(name) + '</h2>' +
+            '<p class="modal-sub">对方打开链接注册或登录后，会自动加入家庭并绑定为「' + esc(name) + '」。</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<div class="invite-code-box"><span>邀请码</span><strong>' + esc(invite.token) + '</strong></div>' +
+            '<label class="invite-link-field"><span>邀请链接</span>' +
+              '<div class="invite-link-row">' +
+                '<input class="input" type="text" readonly value="' + esc(link) + '" id="inviteLinkInput" />' +
+                '<button class="btn btn-primary" type="button" data-action="copy-invite-link" data-link="' + esc(link) + '">复制链接</button>' +
+              '</div>' +
+            '</label>' +
+            '<div class="invite-modal-foot">' + icon('clock', 12) + ' 有效期至 ' + esc(expiresText) + ' · 仅可使用一次</div>' +
+          '</div>' +
+          '<footer class="modal-foot">' +
+            '<button class="btn btn-ghost" type="button" data-action="copy-invite-code" data-code="' + esc(invite.token) + '">复制邀请码</button>' +
+            '<button class="btn btn-primary" type="button" data-action="close-layer">完成</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true
+    );
   }
 
   function memberModalHTML(member) {
@@ -2387,6 +2428,7 @@
           '<span class="ne-sep"></span>' +
           '<button class="ne-fmt" type="button" data-action="note-color" title="文字颜色"><span class="ne-color-swatch"></span>颜色</button>' +
           '<button class="ne-fmt" type="button" data-action="note-image" title="插入图片">🖼 图片</button>' +
+          '<button class="ne-fmt" type="button" data-action="note-table" title="插入表格">▦ 表格</button>' +
           '<button class="ne-fmt" type="button" data-action="note-cmd" data-cmd="removeFormat" title="清除格式">清除</button>' +
         '</div>' +
         '<div class="ne-color-panel" id="neColorPanel" hidden>' + colors +
@@ -2427,6 +2469,10 @@
           '<button class="ne-tool' + (note && note.pinned ? ' is-on' : '') + '" type="button" data-action="note-pin" id="nePin">' + (note && note.pinned ? '已置顶' : '置顶') + '</button>' +
           (note ? '<button class="ne-tool ne-danger" type="button" data-action="note-delete">删除</button>' : '') +
         '</footer>' +
+        '<div class="ne-lightbox" id="neLightbox" data-action="note-lightbox-close" hidden>' +
+          '<img alt="查看图片" />' +
+          '<button class="ne-lightbox-close" type="button" data-action="note-lightbox-close" aria-label="关闭">' + icon('close', 18) + '</button>' +
+        '</div>' +
         '<input type="file" id="neImageInput" accept="image/*" hidden />' +
       '</div>';
   }
@@ -2460,6 +2506,12 @@
     if (body) {
       body.addEventListener('input', updateNoteCount);
       body.addEventListener('paste', handleNotePaste);
+      body.addEventListener('click', function (event) {
+        const img = event.target.closest('img');
+        if (!img) return;
+        event.preventDefault();
+        openNoteLightbox(img.src, img.alt);
+      });
       updateNoteCount();
     }
     const target = note ? body : $('#neTitle', overlayRoot);
@@ -2682,6 +2734,40 @@
     updateNoteCount();
   }
 
+  function insertNoteTable() {
+    const editor = $('#neBody', overlayRoot);
+    if (!editor) return;
+    editor.focus();
+    const table =
+      '<table>' +
+        '<thead><tr><th>表头 1</th><th>表头 2</th><th>表头 3</th></tr></thead>' +
+        '<tbody>' +
+          '<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>' +
+          '<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>' +
+        '</tbody>' +
+      '</table><p><br></p>';
+    document.execCommand('insertHTML', false, table);
+    updateNoteCount();
+  }
+
+  function openNoteLightbox(src, alt) {
+    const box = $('#neLightbox', overlayRoot);
+    if (!box) return;
+    const img = $('img', box);
+    if (!img) return;
+    img.src = src;
+    img.alt = alt || '查看图片';
+    box.hidden = false;
+  }
+
+  function closeNoteLightbox() {
+    const box = $('#neLightbox', overlayRoot);
+    if (!box) return;
+    box.hidden = true;
+    const img = $('img', box);
+    if (img) img.removeAttribute('src');
+  }
+
   /* ---------- Devices ---------- */
 
   function renderDeviceCard(device) {
@@ -2772,28 +2858,31 @@
   function renderMine() {
     const user = DATA.currentUser;
     const childCount = members.filter((m) => m.isChild).length;
-    const tiles = [
+    // 与 PC 侧栏一致的模块分组：底部导航放总览/资料库/记事本，
+    // 「我的」只补充空间模块和工具，避免重复入口。
+    const spaceTiles = [
       { view: 'growth', icon: 'sprout', name: '成长时光', sub: childCount ? childCount + ' 个孩子的第一次' : '把第一次串起来' },
-      { view: 'family', icon: 'users', name: '家庭成员', sub: members.length + ' 位成员与权限' },
       { view: 'devices', icon: 'cpu', name: '家庭设备', sub: devices.length + ' 台 · ' + devices.filter((d) => d.online).length + ' 台在线' },
-      { view: 'notes', icon: 'note', name: '记事本', sub: notes.length + ' 条笔记' },
-      { view: 'library', icon: 'library', name: '资料库', sub: assets.length + ' 份资料' },
-      { view: 'home', icon: 'spark-index', name: '一键索引', sub: '导出成清单', action: 'open-index' },
+      { view: 'family', icon: 'users', name: '家庭成员', sub: members.length + ' 位成员与权限' }
+    ];
+    const toolTiles = [
+      { action: 'open-index', icon: 'spark-index', name: '一键索引', sub: '导出成清单' },
       { action: 'reminder-center', icon: 'bell', name: '提醒中心', sub: '笔记、生日与到期' }
     ];
     if (window.FVCloud && window.FVCloud.isReady() &&
         typeof window.FVCloud.canManageMembers === 'function' &&
         window.FVCloud.canManageMembers()) {
-      tiles.push({ action: 'push-settings', icon: 'key', name: '微信推送', sub: '按人配置 SendKey' });
+      toolTiles.push({ action: 'push-settings', icon: 'key', name: '微信推送', sub: '按人配置 SendKey' });
     }
 
-    const tilesHTML = tiles.map((t) =>
+    const tileHTML = (t) =>
       '<button class="mine-tile" type="button" ' + (t.action ? 'data-action="' + t.action + '"' : 'data-view="' + t.view + '"') + '>' +
         '<span class="mine-tile-icon">' + icon(t.icon, 18) + '</span>' +
         '<strong>' + esc(t.name) + '</strong>' +
         '<small>' + esc(t.sub) + '</small>' +
-      '</button>'
-    ).join('');
+      '</button>';
+    const spaceHTML = spaceTiles.map(tileHTML).join('');
+    const toolHTML = toolTiles.map(tileHTML).join('');
 
     const cloudReady = !!(window.FVCloud && window.FVCloud.isReady());
     const accountSection = '<section class="section"><div class="section-head">' +
@@ -2817,8 +2906,14 @@
       '</section>' +
 
       '<section class="section"><div class="section-head">' +
-        '<div class="section-title-wrap"><div class="section-eyebrow">SHORTCUTS</div><h2 class="section-title">常去的地方</h2></div>' +
-      '</div><div class="mine-grid">' + tilesHTML + '</div></section>' +
+        '<div class="section-title-wrap"><div class="section-eyebrow">SPACE</div><h2 class="section-title">空间</h2></div>' +
+        '<span class="section-sub">成长、设备与成员</span>' +
+      '</div><div class="mine-grid mine-grid--space">' + spaceHTML + '</div></section>' +
+
+      '<section class="section"><div class="section-head">' +
+        '<div class="section-title-wrap"><div class="section-eyebrow">TOOLS</div><h2 class="section-title">工具</h2></div>' +
+        '<span class="section-sub">索引、提醒与推送</span>' +
+      '</div><div class="mine-grid">' + toolHTML + '</div></section>' +
 
       '<section class="section"><div class="section-head">' +
         '<div class="section-title-wrap"><div class="section-eyebrow">PREFERENCES</div><h2 class="section-title">提醒与备份</h2></div>' +
@@ -4392,6 +4487,34 @@
         case 'invite':
           copyText('https://jia-xu.family/invite/7d2m-XiaoMan', '邀请链接已复制（演示）');
           return;
+        case 'invite-member': {
+          event.preventDefault();
+          const memberId = actionEl.dataset.memberId;
+          if (!(window.FVCloud && window.FVCloud.isReady())) {
+            showToast('请先登录后再生成邀请', 'warn');
+            return;
+          }
+          showToast('正在生成邀请…', 'default');
+          window.FVCloud.createFamilyInvite(memberId, 'member').then(function (invite) {
+            const url = new URL(window.location.href);
+            url.search = '';
+            url.hash = '';
+            url.searchParams.set('invite', invite.token);
+            openInviteModal(invite, url.toString());
+          }).catch(function (err) {
+            console.error('[家序] 生成邀请失败：', err);
+            showToast(cloudError(err), 'error');
+          });
+          return;
+        }
+        case 'copy-invite-link':
+          event.preventDefault();
+          copyText(actionEl.dataset.link, '邀请链接已复制');
+          return;
+        case 'copy-invite-code':
+          event.preventDefault();
+          copyText(actionEl.dataset.code, '邀请码已复制');
+          return;
         case 'add-member': openMemberEditor(null); return;
         case 'edit-member': openMemberEditor(actionEl.dataset.memberId); return;
         case 'birthday-calendar': setBirthdayCalendar(actionEl.dataset.calendar); return;
@@ -4494,6 +4617,8 @@
           return;
         }
         case 'note-color-apply': event.preventDefault(); applyNoteColor(actionEl.dataset.color); return;
+        case 'note-table': event.preventDefault(); insertNoteTable(); return;
+        case 'note-lightbox-close': event.preventDefault(); closeNoteLightbox(); return;
         case 'note-image': {
           event.preventDefault();
           const input = $('#neImageInput', overlayRoot);
@@ -4720,6 +4845,21 @@
     if (patch.family) DATA.family = patch.family;
     if (patch.storage) DATA.storage = patch.storage;
     render();
+    if (window.FVCloud && typeof window.FVCloud.consumeInviteNotice === 'function') {
+      const notice = window.FVCloud.consumeInviteNotice();
+      if (notice && notice.type === 'welcome') {
+        const memberName = notice.data && notice.data.member_name;
+        const familyName = notice.data && notice.data.family_name;
+        showToast(
+          memberName
+            ? '已加入「' + familyName + '」，你是「' + memberName + '」'
+            : '已加入「' + familyName + '」',
+          'success'
+        );
+      } else if (notice && notice.type === 'error') {
+        showToast(notice.message, 'warn');
+      }
+    }
   };
 
   window.FVGetState = function () {

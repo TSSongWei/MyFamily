@@ -1116,8 +1116,27 @@
   color: var(--ink-2); background: var(--surface-soft);
   border-radius: 0 8px 8px 0;
 }
-.ne-body-rich img { display: block; max-width: 100%; height: auto; margin: 12px 0; border-radius: 12px; box-shadow: var(--shadow-card); }
+.ne-body-rich img { display: block; max-width: 100%; height: auto; margin: 12px 0; border-radius: 12px; box-shadow: var(--shadow-card); cursor: zoom-in; }
 .ne-body-rich a { color: var(--green-2); text-decoration: underline; }
+.ne-body-rich table { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 13px; }
+.ne-body-rich th, .ne-body-rich td { padding: 7px 9px; border: 1px solid var(--line-strong); text-align: left; vertical-align: top; }
+.ne-body-rich th { background: var(--green-pale); font-weight: 600; }
+.ne-body-rich tbody tr:nth-child(even) td { background: var(--surface-soft); }
+
+.ne-lightbox {
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(16, 22, 18, 0.92);
+}
+.ne-lightbox[hidden] { display: none; }
+.ne-lightbox img { max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55); }
+.ne-lightbox-close {
+  position: absolute; top: 18px; right: 18px;
+  display: grid; place-items: center; width: 38px; height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer;
+}
+.ne-lightbox-close:hover { background: rgba(255, 255, 255, 0.2); }
 
 .ne-bar-title { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
 .ne-formatbar {
@@ -1697,3 +1716,17 @@
   .fv-lb-foot { padding: 12px 14px 20px; }
 }
 
+
+/* ---------- 邀请成员弹窗 ---------- */
+.invite-code-box {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 14px 16px; border: 1px dashed var(--line-strong);
+  border-radius: 14px; background: var(--surface-soft);
+}
+.invite-code-box span { color: var(--faint); font-size: 9px; letter-spacing: 0.08em; }
+.invite-code-box strong { font-family: var(--font-mono); font-size: 18px; letter-spacing: 0.08em; word-break: break-all; }
+.invite-link-field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.invite-link-field > span { color: var(--faint); font-size: 9px; }
+.invite-link-row { display: flex; gap: 8px; align-items: center; }
+.invite-link-row .input { flex: 1; min-width: 0; }
+.invite-modal-foot { display: flex; align-items: center; gap: 6px; margin-top: 12px; color: var(--faint); font-size: 9px; }

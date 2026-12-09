@@ -33,6 +33,8 @@
   .page-head { padding-top: 2px; }
   .home-layout { margin-top: 4px; }
   .home-rail { margin-top: 4px; }
+  /* 主区已有「最近归档」，手机上不再重复显示右栏的同一模块 */
+  .home-rail .rail-card--recent { display: none; }
   .growth-hero { grid-template-columns: 1fr 0.8fr; }
   .library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .family-hero { grid-template-columns: 1fr 0.8fr; }
@@ -113,6 +115,7 @@
   .section-eyebrow { font-size: 7.5px; }
 
   .cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+  .cat-grid .cat-tile:last-child:nth-child(odd) { grid-column: span 2; }
   .cat-tile { padding: 11px 10px 10px; border-radius: 13px; }
   .cat-glyph { width: 28px; height: 28px; margin-bottom: 9px; border-radius: 8px; font-size: 13px; }
   .cat-name { font-size: 9px; }
@@ -290,6 +293,14 @@
   .palette-result .pill { display: none; }
 
   .notify-popover, .profile-menu { top: 59px; right: 12px; left: 12px; width: auto; max-width: none; }
+}
+
+@media (max-width: 520px) {
+  /* 「我的」空间模块在手机上一行三个，避免 2+1 留空 */
+  .mine-grid--space { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .mine-grid--space .mine-tile { padding: 11px 9px; }
+  .mine-grid--space .mine-tile strong { font-size: 10.5px; }
+  .mine-grid--space .mine-tile small { font-size: 8px; line-height: 1.45; }
 }
 
 @media (max-width: 390px) {

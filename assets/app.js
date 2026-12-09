@@ -1018,9 +1018,9 @@
     };
   }
 
-  /* ---------- 疫苗与儿保（按广东程序推算，仅作家庭提醒） ---------- */
+  /* ---------- 疫苗与儿保（依据国家免疫规划及广东省现行方案推算，仅作家庭提醒） ---------- */
 
-  // 免疫规划程序按 2025 版（百白破改为 2/4/6/18 月龄 + 6 岁）；
+  // 免疫规划程序按国家现行程序（2021 年版及 2025 年百白破调整：2/4/6/18 月龄 + 6 岁）；
   // 水痘为非免疫规划疫苗，广东常规建议 12 月龄、4 岁各 1 剂。
   const VACCINE_PLAN = [
     { title: '乙肝疫苗', doses: [{ n: 1, m: 0 }, { n: 2, m: 1 }, { n: 3, m: 6 }] },
@@ -1035,7 +1035,7 @@
     { title: '水痘疫苗', optional: true, doses: [{ n: 1, m: 12 }, { n: 2, m: 48, note: '广东省建议 4 岁第 2 剂（自费）' }] }
   ];
 
-  // 广东 0–6 岁儿童健康管理（儿保）时间表。
+  // 0–6 岁儿童健康管理（儿保）时间表，依据《国家基本公共卫生服务规范（第三版）》。
   const CHECKUP_PLAN = [
     { m: 1, label: '满月体检' },
     { m: 3, label: '3 月龄体检' },
@@ -1253,13 +1253,13 @@
     const head = '<div class="section-head">' +
         '<div class="section-title-wrap">' +
           '<div class="section-eyebrow">HEALTH &amp; VACCINES</div>' +
-          '<h2 class="section-title">疫苗与儿保 <span class="section-count">依据国家免疫规划及广东省接种程序</span></h2>' +
+          '<h2 class="section-title">疫苗与儿保 <span class="section-count">国家免疫规划 · 广东省方案</span></h2>' +
         '</div>' +
       '</div>';
 
     if (!plan) {
       return '<section class="growth-health">' + head +
-        '<div class="health-empty">给' + esc(child.name) + '设置生日后，这里会依据国家免疫规划及广东省接种程序，自动推算下一针和儿保体检时间。</div>' +
+        '<div class="health-empty">给' + esc(child.name) + '设置生日后，这里会依据国家免疫规划和广东省现行接种方案，自动推算下一针和儿保体检时间。</div>' +
       '</section>';
     }
 
@@ -1358,7 +1358,7 @@
       '</section>' +
       dismissedSection +
       medicalSection +
-      '<p class="health-disclaimer">' + icon('info', 11) + ' 按国家免疫规划（2025 版）和广东省 0–6 岁儿童健康管理时间推算，仅作家庭提醒；补种时间请以接种门诊和儿保医生的安排为准。</p>' +
+      '<p class="health-disclaimer">' + icon('info', 11) + ' 依据国家卫生健康委员会《国家免疫规划疫苗儿童免疫程序及说明（2021年版）》、百白破疫苗免疫程序调整（2025年起），以及广东省卫生健康委员会/广东省疾病预防控制中心公布的现行接种方案；儿保依据《国家基本公共卫生服务规范（第三版）》0–6岁儿童健康管理服务规范推算。仅作家庭提醒，具体以接种门诊和儿保医生安排为准。</p>' +
       '</div>' +
       '</details>' +
     '</section>';
@@ -4763,7 +4763,7 @@
       });
     });
 
-    // 疫苗 / 儿保：按广东程序提前一周生成待办，和微信推送保持一致。
+    // 疫苗 / 儿保：按国家免疫规划及广东省现行方案提前一周生成待办，和微信推送保持一致。
     if (window.FVCloud && window.FVCloud.isReady()) {
       const now = new Date();
       members.forEach((member) => {

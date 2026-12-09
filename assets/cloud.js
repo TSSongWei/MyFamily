@@ -332,7 +332,14 @@
     inputs.forEach(function (input) { input.disabled = busy; });
   }
 
+  const bootLoaderEl = document.getElementById('bootLoader');
+
+  function hideBootLoader() {
+    if (bootLoaderEl) bootLoaderEl.hidden = true;
+  }
+
   function showGate(mode, message) {
+    hideBootLoader();
     injectGate();
     // 关掉登录前可能已经打开的账户菜单 / 弹层，避免登录后残留旧快照。
     const overlay = document.getElementById('overlayRoot');
@@ -1197,6 +1204,7 @@
       // 先替换数据和侧栏，再隐藏登录卡片，避免闪一下空数据。
       applyContext(context);
       hideGate();
+      hideBootLoader();
     } finally {
       booting = false;
     }
@@ -1813,9 +1821,17 @@
     getUser: function () { return ctx ? ctx.currentUser : null; }
   };
 
+  function startBoot() {
+    boot().catch(function (err) {
+      console.error('[家序] 启动失败：', err);
+      hideBootLoader();
+      showGate('login', '加载失败，请刷新页面重试。');
+    });
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', startBoot);
   } else {
-    boot();
+    startBoot();
   }
 })();

@@ -2434,3 +2434,22 @@
   .growth-cover-todos-col .cover-todos,
   .cover-panel { height: 132px; }
 }
+
+/* 封面字号再收小 */
+.growth-cover-copy h1 { font-size: clamp(20px, 2.1vw, 26px); }
+.growth-cover-copy .growth-intro { font-size: 10px; }
+.growth-birth-chip { font-size: 8px; }
+.cover-stat strong { font-size: 16px; }
+.cover-stat span { font-size: 7.5px; }
+.cover-panel .measure-head { font-size: 9px; }
+.cover-panel .measure-head strong { font-size: 11px; }
+.cover-panel .measure-note { font-size: 8px; }
+.cover-panel .growth-measure .section-title { font-size: 12px; }
+.cover-panel .growth-measure .section-count { font-size: 8.5px; }
+.cover-panel .btn-sm { height: 28px; padding: 0 9px; font-size: 9px; }
+.cover-panel .measure-timeline .measure-row { grid-template-columns: 64px minmax(0, 1fr) 14px; gap: 8px; padding: 8px 10px; }
+.cover-panel .measure-date strong { font-size: 10px; }
+.cover-panel .measure-date small { font-size: 7.5px; }
+.cover-panel .measure-value strong { font-size: 12.5px; }
+.cover-panel .measure-value small { font-size: 7.5px; }
+.cover-panel .measure-delta { font-size: 7px; }

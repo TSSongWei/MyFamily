@@ -17,8 +17,8 @@
   let relatives = DATA.relatives || [];
   const devices = DATA.devices || [];
   const icon = window.icon;
-  const VIEWS = ['home', 'library', 'growth', 'notes', 'reminders', 'devices', 'family', 'mine'];
-  const PAGE_NAMES = { home: '总览', library: '资料库', growth: '成长时光', notes: '记事本', reminders: '提醒管理', devices: '家庭设备', family: '家庭成员', mine: '我的' };
+  const VIEWS = ['home', 'library', 'growth', 'notes', 'reminders', 'family', 'mine'];
+  const PAGE_NAMES = { home: '总览', library: '资料库', growth: '成长时光', notes: '记事本', reminders: '提醒管理', family: '家庭成员', mine: '我的' };
   const TYPE = {
     document: { label: '文档', icon: 'file-text' },
     photo: { label: '照片', icon: 'image' },
@@ -3984,7 +3984,6 @@
     // 「我的」只补充空间模块和工具，避免重复入口。
     const spaceTiles = [
       { view: 'growth', icon: 'sprout', name: '成长时光', sub: childCount ? childCount + ' 个孩子的第一次' : '把第一次串起来' },
-      { view: 'devices', icon: 'cpu', name: '家庭设备', sub: devices.length + ' 台 · ' + devices.filter((d) => d.online).length + ' 台在线' },
       { view: 'family', icon: 'users', name: '家庭成员', sub: householdMembers().length + ' 位家人与权限' }
     ];
     const toolTiles = [

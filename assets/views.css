@@ -2303,3 +2303,22 @@
 /* 封面统计快捷入口 */
 .cover-stat { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s, transform 0.15s; }
 .cover-stat:hover { border-color: var(--line-strong); background: var(--surface-soft); transform: translateY(-1px); }
+
+/* 时间轴动态卡片 & 成长资料跳转 */
+.moment-day-card { padding: 0; overflow: hidden; }
+.growth-materials-jump { display: flex; justify-content: center; margin: 20px 0 8px; }
+
+/* 封面内的汇总面板 */
+.growth-cover-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.cover-panel { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.cover-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 11.5px; font-weight: 650; }
+.cover-panel .growth-measure { margin-top: 0; }
+.cover-panel .growth-measure .section-head { margin-bottom: 8px; }
+.cover-panel .growth-measure .section-eyebrow { display: none; }
+.cover-panel .growth-measure .section-title { font-size: 13px; }
+.cover-panel .measure-timeline { border: 0; box-shadow: none; }
+.cover-panel .growth-side-empty { padding: 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--faint); font-size: 9px; text-align: center; }
+.cover-panel-album .album-card { margin: 0; }
+@media (max-width: 900px) {
+  .growth-cover-panels { grid-template-columns: 1fr; }
+}

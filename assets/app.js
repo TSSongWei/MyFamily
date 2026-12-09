@@ -2087,19 +2087,26 @@
           commentList + commentForm +
         '</div>';
       }).join('');
-      return '<article class="moment-day">' +
-        '<header class="moment-day-head">' +
-          '<span class="avatar avatar-md" style="--a:' + member.soft + ';--c:' + member.color + '">' + esc(member.initial) + '</span>' +
-          '<div><strong>' + esc(child.name) + '</strong><small>' + esc(formatDate(day.date)) + (day.dayCount > 1 ? ' · ' + day.dayCount + ' 条动态' : '') + '</small></div>' +
-        '</header>' +
-        '<div class="moment-day-body">' + posts + '</div>' +
+      const dateParts = String(day.date || '').split('-');
+      const month = dateParts[1] ? Number(dateParts[1]) + '月' : '';
+      return '<article class="milestone moment-item">' +
+        '<div class="milestone-dot"></div>' +
+        '<div class="milestone-date"><strong>' + esc(month) + '</strong><small>' + esc(dateParts[2] || '') + ' · ' + esc(dateParts[0] || '') + '</small></div>' +
+        '<div class="milestone-card moment-day-card">' +
+          '<header class="moment-day-head">' +
+            '<span class="avatar avatar-md" style="--a:' + member.soft + ';--c:' + member.color + '">' + esc(member.initial) + '</span>' +
+            '<div><strong>' + esc(child.name) + '</strong><small>' + esc(formatDate(day.date)) + (day.dayCount > 1 ? ' · ' + day.dayCount + ' 条动态' : '') + '</small></div>' +
+          '</header>' +
+          '<div class="moment-day-body">' + posts + '</div>' +
+        '</div>' +
       '</article>';
     }).join('');
 
+    const timelineMoreBtn = child.milestones.length > momentSlice.length
+      ? '<div class="timeline-more"><button class="btn btn-outline btn-sm" type="button" data-action="growth-more-moments">' + icon('chevron-down', 12) + ' 加载更早的动态（还有 ' + (child.milestones.length - momentSlice.length) + ' 天）</button></div>'
+      : '';
     const timeline = child.milestones.length
-      ? '<div class="moment-feed">' + milestones + '</div>' + (child.milestones.length > momentSlice.length
-        ? '<div class="timeline-more"><button class="btn btn-outline btn-sm" type="button" data-action="growth-more-moments">' + icon('chevron-down', 12) + ' 加载更早的动态（还有 ' + (child.milestones.length - momentSlice.length) + ' 天）</button></div>'
-        : '')
+      ? milestones
       : '<div class="milestone-empty">' +
           '<strong>还没有成长动态</strong>' +
           '<p>像发朋友圈一样，写下这一刻，配几张照片。</p>' +
@@ -2304,9 +2311,9 @@
     const coverStats = [
       { value: child.stats.records, label: '条成长动态', target: '.growth-main' },
       { value: photoStat, label: '张照片', target: '.photo-wall' },
-      { value: child.stats.videos, label: '段视频', target: '.growth-side-videos' },
-      { value: child.stats.height && child.stats.height !== '—' ? child.stats.height + ' cm' : '—', label: '最近身高', target: '.growth-side-measures' },
-      { value: child.stats.weight && child.stats.weight !== '—' ? child.stats.weight + ' kg' : '—', label: '最近体重', target: '.growth-side-measures' }
+      { value: child.stats.videos, label: '段视频', target: '.cover-panel-videos' },
+      { value: child.stats.height && child.stats.height !== '—' ? child.stats.height + ' cm' : '—', label: '最近身高', target: '.cover-panel-measures' },
+      { value: child.stats.weight && child.stats.weight !== '—' ? child.stats.weight + ' kg' : '—', label: '最近体重', target: '.cover-panel-measures' }
     ];
     const todoNow = new Date();
     const todoCutoff = new Date(todoNow.getFullYear(), todoNow.getMonth(), todoNow.getDate() + 30);
@@ -2371,6 +2378,30 @@
         : '<p class="cover-todos-empty">未来 30 天没有待办。</p>') +
       (todoItems.length ? '<button class="text-link cover-todos-more" type="button" data-action="reminder-center">打开提醒中心 ' + icon('arrow-right', 11) + '</button>' : '') +
     '</div>';
+    const coverPanels = '<div class="growth-cover-panels">' +
+      '<div class="cover-panel cover-panel-measures">' +
+        '<div class="cover-panel-title"><strong>成长数据</strong>' +
+          (cloudReady ? '<button class="text-mini" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">记录</button>' : '') +
+        '</div>' +
+        '<div class="measure-row"><div class="measure-head"><span>身高</span><strong>' + heightText + '</strong></div><div class="measure-track"><span style="width:' + heightWidth + '"></span></div></div>' +
+        '<div class="measure-row"><div class="measure-head"><span>体重</span><strong>' + weightText + '</strong></div><div class="measure-track amber"><span style="width:' + weightWidth + '"></span></div></div>' +
+        bmiHTML +
+        '<div class="measure-note">' + esc(measureNote) + '</div>' +
+      '</div>' +
+      '<div class="cover-panel cover-panel-history">' + measureSection + '</div>' +
+      '<div class="cover-panel cover-panel-videos">' +
+        '<div class="cover-panel-title"><strong>最近视频</strong></div>' +
+        '<div>' + (videosHTML || '<div class="growth-side-empty">还没有视频资料</div>') + '</div>' +
+      '</div>' +
+      '<div class="cover-panel cover-panel-album">' +
+        '<div class="cover-album"' + albumStyle + '>' +
+          albumImg +
+          '<strong>' + esc(child.name) + '的成长资料</strong>' +
+          '<small>' + esc(albumCaption) + '</small>' +
+          albumButton +
+        '</div>' +
+      '</div>' +
+    '</div>';
     const growthCover = '<section class="growth-cover" style="--member-soft:' + member.soft + ';--member-color:' + member.color + '">' +
       '<div class="growth-cover-top">' +
         '<div class="growth-cover-photo">' + coverPhoto + '</div>' +
@@ -2387,6 +2418,7 @@
         }).join('') +
       '</div>' +
       coverTodos +
+      coverPanels +
       '<div class="growth-cover-actions">' +
         '<button class="btn btn-primary" type="button" data-action="add-growth" data-owner="' + esc(child.memberId) + '">' + icon('plus', 15) + '记录这一刻</button>' +
         (wallPhotos.length > 1
@@ -2410,35 +2442,13 @@
       growthCover +
       photoWall +
       healthSection +
-      '<div class="growth-layout">' +
-        '<div class="growth-main">' +
-          '<div class="timeline-head"><div><h2>成长里程碑</h2><p>按时间倒序 · 来自孩子名下的照片、视频与教育成长资料</p></div>' + timelineMore + '</div>' +
-          '<div class="timeline">' + timeline + '</div>' +
-        '</div>' +
-        '<aside class="growth-side" aria-label="成长数据">' +
-          '<div class="growth-side-card growth-side-measures">' +
-            '<div class="growth-side-title"><strong>成长数据</strong>' +
-              (cloudReady
-                ? '<button class="text-mini" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">记录</button>'
-                : '<small>' + (member.birthday ? '生日已设置' : '最近测量') + '</small>') +
-            '</div>' +
-            '<div class="measure-row"><div class="measure-head"><span>身高</span><strong>' + heightText + '</strong></div><div class="measure-track"><span style="width:' + heightWidth + '"></span></div></div>' +
-            '<div class="measure-row"><div class="measure-head"><span>体重</span><strong>' + weightText + '</strong></div><div class="measure-track amber"><span style="width:' + weightWidth + '"></span></div></div>' +
-            bmiHTML +
-            '<div class="measure-note">' + esc(measureNote) + '</div>' +
-          '</div>' +
-          measureSection +
-          '<div class="growth-side-card growth-side-videos">' +
-            '<div class="growth-side-title"><strong>最近视频</strong>' + (child.demo ? '<button class="text-mini" type="button" data-action="demo-link" data-context="成长视频">全部</button>' : '') + '</div>' +
-            '<div>' + (videosHTML || '<div class="growth-side-empty">还没有视频资料</div>') + '</div>' +
-          '</div>' +
-          '<div class="album-card"' + albumStyle + '>' +
-            albumImg +
-            '<strong>' + esc(child.name) + '的成长资料</strong>' +
-            '<small>' + albumCaption + '</small>' +
-            albumButton +
-          '</div>' +
-        '</aside>' +
+      '<div class="growth-main growth-main--full">' +
+        '<div class="timeline-head"><div><h2>成长里程碑</h2><p>按时间倒序 · 已发布的成长动态</p></div>' + timelineMore + '</div>' +
+        '<div class="timeline">' + timeline + '</div>' +
+        timelineMoreBtn +
+      '</div>' +
+      '<div class="growth-materials-jump">' +
+        '<button class="btn btn-outline" type="button" data-action="growth-materials" data-owner="' + esc(child.memberId) + '">' + icon('library', 14) + '查看全部成长资料 ' + icon('arrow-right', 12) + '</button>' +
       '</div>';
   }
 
@@ -7160,6 +7170,20 @@
           state.library[key] = key === 'query' ? '' : 'all';
           state.library.limit = 24;
           render();
+          return;
+        }
+        case 'growth-materials': {
+          event.preventDefault();
+          const owner = actionEl.dataset.owner;
+          const growthCat = categories.find(function (c) {
+            return c.slug === 'growth' || c.name === '教育成长';
+          });
+          state.library = {
+            scope: 'all', query: '', member: owner || 'all',
+            category: growthCat ? growthCat.id : 'all', status: 'all',
+            mode: 'list', modeTouched: true, sort: 'recent', limit: 24
+          };
+          navigate('library');
           return;
         }
         case 'scroll-to': {

@@ -73,11 +73,11 @@ Deno.serve(async (req) => {
 
   try {
     const sendKey = memberSendKey || SERVERCHAN_KEY;
-    if (!sendKey) return json({ error: 'PUSH_PROVIDER_NOT_CONFIGURED' }, 500);
+    if (!sendKey) return json({ error: 'PUSH_PROVIDER_NOT_CONFIGURED' }, 200);
     await sendServerChan(sendKey, '家序 · 推送测试', content);
     return json({ ok: true, provider: 'serverchan' });
   } catch (error) {
     console.error('[push-test]', error);
-    return json({ error: String(error?.message || error) }, 500);
+    return json({ error: String(error?.message || error) }, 200);
   }
 });

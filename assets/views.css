@@ -1892,10 +1892,13 @@
 .health-empty-row, .health-archive-empty { padding: 18px 16px; color: var(--faint); font-size: 9.5px; text-align: center; }
 .health-empty { padding: 26px; border: 1px dashed var(--line); border-radius: 18px; color: var(--muted); font-size: 10.5px; text-align: center; }
 .health-archive { margin-top: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
-.health-archive summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; color: var(--ink-2); font-size: 11px; font-weight: 600; list-style: none; cursor: pointer; }
-.health-archive summary::-webkit-details-marker { display: none; }
-.health-archive-hint { color: var(--faint); font-size: 9px; font-weight: 400; }
-.health-archive-list { border-top: 1px solid var(--line); }
+.health-archive-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; color: var(--ink-2); font-size: 11px; font-weight: 600; }
+.health-archive-tabs { display: flex; gap: 3px; padding: 2px; border-radius: 999px; background: var(--surface-soft); }
+.health-archive-tabs button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 9px; cursor: pointer; }
+.health-archive-tabs button.is-active { background: var(--surface); color: var(--green); box-shadow: 0 1px 3px rgba(31, 41, 34, 0.1); }
+.health-archive-tabs small { color: var(--faint); font-family: var(--font-mono); font-size: 8px; }
+.health-archive-tabs button.is-active small { color: var(--green); }
+.health-archive-list { max-height: 360px; overflow: auto; border-top: 1px solid var(--line); }
 .health-archive-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 32px; align-items: center; gap: 10px; width: 100%; padding: 9px 16px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .health-archive-row:last-child { border-bottom: 0; }
 .health-archive-row:hover { background: var(--surface-soft); }
@@ -1914,7 +1917,7 @@
 }
 
 /* ---------- 提醒管理页面 ---------- */
-.reminder-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.reminder-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 18px; }
 .reminder-summary-card { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
 .reminder-summary-card small { color: var(--faint); font-size: 8.5px; }
 .reminder-summary-card strong { font-size: 20px; font-weight: 680; letter-spacing: -0.02em; }

@@ -1547,11 +1547,15 @@
     if (result.error) {
       let message = result.error.message || '推送测试失败';
       try {
-        const detail = await result.error.context?.json();
+        const response = result.error.context;
+        const detail = response && typeof response.clone === 'function'
+          ? await response.clone().json()
+          : (response && typeof response.json === 'function' ? await response.json() : null);
         if (detail && detail.error) message = detail.error;
       } catch (err) { /* noop */ }
       throw new Error(message);
     }
+    if (result.data && result.data.error) throw new Error(result.data.error);
     return result.data;
   }
 

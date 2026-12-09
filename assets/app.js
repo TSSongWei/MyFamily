@@ -76,6 +76,7 @@
     reminderEdit: null,
     reminderBusy: false,
     reminders: { onlyFollowed: false },
+    healthArchiveKind: 'vaccine',
     accountBusy: false,
     roleEdit: null,
     roleBusy: false,
@@ -1249,10 +1250,16 @@
     const pendingShotsHTML = plan.pendingShots.length
       ? plan.pendingShots.map(function (s) { return pendingShotHTML(s, child.memberId); }).join('')
       : '<li class="health-empty-row">免疫规划疫苗都按程序完成了。</li>';
-    const checkupsHTML = plan.checkups.map(function (c) { return checkupRowHTML(c, child.memberId); }).join('');
-    const archiveHTML = plan.recorded.length
-      ? plan.recorded.map(archiveRowHTML).join('')
-      : '<div class="health-archive-empty">还没有接种记录。若已在 SQL Editor 执行 supabase/seed-child-health.sql，请刷新页面；也可以逐条点「记录」补录。</div>';
+    const checkupsHTML = plan.pendingCheckups.length
+      ? plan.pendingCheckups.map(function (c) { return checkupRowHTML(c, child.memberId); }).join('')
+      : '<li class="health-empty-row">儿保体检都按时间完成了。</li>';
+    const vaccineRecords = plan.recorded.filter(function (r) { return r.kind !== 'checkup'; });
+    const checkupRecords = plan.recorded.filter(function (r) { return r.kind === 'checkup'; });
+    const archiveKind = state.healthArchiveKind === 'checkup' ? 'checkup' : 'vaccine';
+    const archiveRows = archiveKind === 'checkup' ? checkupRecords : vaccineRecords;
+    const archiveHTML = archiveRows.length
+      ? archiveRows.map(archiveRowHTML).join('')
+      : '<div class="health-archive-empty">还没有' + (archiveKind === 'checkup' ? '体检' : '疫苗') + '记录。</div>';
 
     return '<section class="growth-health">' +
       head +
@@ -1267,14 +1274,20 @@
           '<ul class="health-list is-scroll">' + pendingShotsHTML + '</ul>' +
         '</div>' +
         '<div class="health-panel">' +
-          '<div class="health-panel-head"><strong>儿保体检</strong><span>0–6 岁</span></div>' +
+          '<div class="health-panel-head"><strong>儿保体检</strong><span>' + plan.pendingCheckups.length + ' 项待做</span></div>' +
           '<ul class="health-list is-scroll">' + checkupsHTML + '</ul>' +
         '</div>' +
       '</div>' +
-      '<details class="health-archive">' +
-        '<summary><span>疫苗 / 体检档案 · ' + plan.recorded.length + ' 条</span><span class="health-archive-hint">点开查看或修改</span></summary>' +
+      '<section class="health-archive">' +
+        '<div class="health-archive-head">' +
+          '<span>疫苗 / 体检档案</span>' +
+          '<div class="health-archive-tabs">' +
+            '<button class="' + (archiveKind === 'vaccine' ? 'is-active' : '') + '" type="button" data-action="health-archive-kind" data-kind="vaccine">疫苗 <small>' + vaccineRecords.length + '</small></button>' +
+            '<button class="' + (archiveKind === 'checkup' ? 'is-active' : '') + '" type="button" data-action="health-archive-kind" data-kind="checkup">体检 <small>' + checkupRecords.length + '</small></button>' +
+          '</div>' +
+        '</div>' +
         '<div class="health-archive-list">' + archiveHTML + '</div>' +
-      '</details>' +
+      '</section>' +
       '<p class="health-disclaimer">' + icon('info', 11) + ' 按国家免疫规划（2025 版）和广东省 0–6 岁儿童健康管理时间推算，仅作家庭提醒；补种时间请以接种门诊和儿保医生的安排为准。</p>' +
     '</section>';
   }
@@ -4560,7 +4573,9 @@
       '<section class="section reminder-page">' +
         '<div class="reminder-summary">' +
           '<div class="reminder-summary-card"><small>小家庭</small><strong>' + household.length + '</strong><span>亲人 ' + relatives.length + ' 位 · 仅生日提醒</span></div>' +
-          '<div class="reminder-summary-card"><small>已绑定微信推送</small><strong>' + (canManage ? boundIds.length : '—') + '</strong><span>' + esc(boundText) + '</span></div>' +
+          (canManage
+            ? '<div class="reminder-summary-card"><small>已绑定微信推送</small><strong>' + boundIds.length + '</strong><span>' + esc(boundText) + '</span></div>'
+            : '<div class="reminder-summary-card"><small>我关注的亲人</small><strong>' + relatives.filter(function (r) { return myMemberId && (r.pushMemberIds || []).indexOf(myMemberId) !== -1; }).length + '</strong><span>位 · 只提醒你关注的人</span></div>') +
           '<div class="reminder-summary-card"><small>单独配置收件人</small><strong>' + configuredCount + '</strong><span>位亲人的生日</span></div>' +
         '</div>' +
         '<div class="section-head"><div class="section-title-wrap"><div class="section-eyebrow">BIRTHDAYS</div><h2 class="section-title">生日提醒</h2></div></div>' +
@@ -6900,6 +6915,11 @@
           });
           return;
         }
+        case 'health-archive-kind':
+          event.preventDefault();
+          state.healthArchiveKind = actionEl.dataset.kind === 'checkup' ? 'checkup' : 'vaccine';
+          render();
+          return;
         case 'health-record': {
           event.preventDefault();
           openHealthEditor({

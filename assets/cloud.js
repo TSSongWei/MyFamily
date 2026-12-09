@@ -623,9 +623,10 @@
       currentUser: {
         name: displayName,
         role: roleLabel(access.role),
-        initial: String(displayName || '家').slice(0, 1),
-        color: '#36624F',
-        soft: '#DCE9DF',
+        // 头像字和颜色优先取绑定成员的资料（例如「老妈」的头像字是「菊」）。
+        initial: (me && me.initial) || String(displayName || '家').slice(0, 1),
+        color: (me && me.color) || '#36624F',
+        soft: (me && me.soft) || '#DCE9DF',
         email: user.email || '',
         userId: user.id,
         roleKey: access.role,

@@ -2281,6 +2281,36 @@
         '<span class="growth-health-alert-arrow">' + icon('chevron-right', 14) + '</span>' +
       '</button>';
     })();
+    const healthPlanSide = computeHealthPlan(member, healthEvents.filter(function (r) { return r.memberId === child.memberId; }));
+    const reminderItems = [];
+    if (healthPlanSide) {
+      healthPlanSide.pendingShots.forEach(function (shot) {
+        reminderItems.push({
+          kind: 'vaccine',
+          title: shot.title + (shot.dose ? ' 第 ' + shot.dose + ' 剂' : ''),
+          dueOn: shot.dueOn,
+          optional: shot.optional
+        });
+      });
+      healthPlanSide.pendingCheckups.forEach(function (checkup) {
+        reminderItems.push({ kind: 'checkup', title: checkup.title, dueOn: checkup.dueOn, optional: false });
+      });
+      reminderItems.sort(function (a, b) { return a.dueOn.localeCompare(b.dueOn); });
+    }
+    const reminderCard = reminderItems.length
+      ? '<div class="growth-side-card reminders-card">' +
+          '<div class="growth-side-title"><strong>待办提醒</strong><span class="text-mini">' + reminderItems.length + ' 项</span></div>' +
+          '<div class="reminder-mini-list">' +
+            reminderItems.slice(0, 6).map(function (item) {
+              return '<button class="reminder-mini-row" type="button" data-action="scroll-health">' +
+                '<span class="reminder-mini-main"><strong>' + esc(item.title) + '</strong><small>' + (item.kind === 'checkup' ? '儿保体检' : (item.optional ? '自费建议' : '疫苗')) + '</small></span>' +
+                '<span class="reminder-mini-date">' + esc(formatDate(item.dueOn)) + '</span>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+          '<button class="text-link reminder-mini-more" type="button" data-action="scroll-health">查看全部 ' + icon('arrow-right', 11) + '</button>' +
+        '</div>'
+      : '';
     const albumStyle = child.cover ? '' : ' style="background:linear-gradient(135deg,' + member.color + ',' + member.soft + ')"';
     const albumImg = child.cover ? '<img src="' + esc(child.cover) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
     const albumButton = child.demo
@@ -2343,6 +2373,7 @@
           '<div class="timeline">' + timeline + '</div>' +
         '</div>' +
         '<aside class="growth-side" aria-label="成长数据">' +
+          reminderCard +
           '<div class="growth-side-card">' +
             '<div class="growth-side-title"><strong>成长数据</strong>' +
               (cloudReady

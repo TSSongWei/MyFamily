@@ -2348,3 +2348,28 @@
 @media (max-width: 1100px) {
   .growth-cover-data-col { grid-template-columns: 1fr; }
 }
+
+/* 封面整体再收紧 */
+.growth-cover { padding: 18px 20px; border-radius: 22px; }
+.growth-cover-top { gap: 16px; }
+.growth-cover-photo { width: 96px; height: 96px; border-radius: 16px; }
+.growth-cover-copy h1 { font-size: clamp(24px, 2.4vw, 32px); }
+.growth-cover-copy h1 span { margin-top: 0; }
+.growth-cover-copy .growth-intro { margin-top: 6px; font-size: 10.5px; }
+.growth-birth { margin-top: 8px; gap: 4px; }
+.growth-birth-chip { padding: 3px 7px; font-size: 8.5px; }
+.growth-cover-stats { gap: 6px; margin-top: 12px; }
+.cover-stat { padding: 8px 10px; border-radius: 10px; }
+.cover-stat strong { font-size: 18px; }
+.cover-stat span { font-size: 8px; }
+.growth-cover-grid { gap: 10px; margin-top: 12px; }
+.cover-panel { padding: 10px 12px; border-radius: 12px; }
+.cover-panel-title { margin-bottom: 6px; font-size: 10.5px; }
+.cover-todos { padding: 10px 12px; }
+.cover-todos-head strong { font-size: 11px; }
+.cover-todos-head span { font-size: 8.5px; }
+.cover-todo-row { padding: 5px 6px; }
+.cover-todo-main strong { font-size: 10px; }
+.cover-todo-main small { font-size: 8px; }
+.cover-todo-date, .cover-todo-overdue { font-size: 8px; }
+.growth-cover-actions { margin-top: 14px; padding-top: 12px; }

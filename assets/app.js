@@ -2307,12 +2307,15 @@
     const coverPhoto = heroSrc
       ? '<img src="' + esc(heroSrc) + '" alt="' + esc(child.name) + '" onerror="this.remove()">'
       : '<span class="growth-cover-initial">' + esc(member.initial) + '</span>';
-    const coverStats = [
-      { value: child.stats.records, label: '条成长动态', target: '.growth-main' },
+    const bmiInfo = growthBmiInfo(child);
+    const bmiValue = bmiInfo ? (Math.round(bmiInfo.bmi * 10) / 10).toFixed(1) : '—';
+    const bmiStatus = bmiInfo && bmiInfo.status ? bmiInfo.status : '';
+    const heightDisplay = child.stats.height && child.stats.height !== '—' ? esc(child.stats.height) + '<i>cm</i>' : '—';
+    const weightDisplay = child.stats.weight && child.stats.weight !== '—' ? esc(child.stats.weight) + '<i>kg</i>' : '—';
+    const miniStats = [
+      { value: child.stats.records, label: '条动态', target: '.growth-moments' },
       { value: photoStat, label: '张照片', target: '.photo-wall' },
-      { value: child.stats.videos, label: '段视频', target: '.growth-main' },
-      { value: child.stats.height && child.stats.height !== '—' ? child.stats.height + ' cm' : '—', label: '最近身高', target: '.cover-panel-measures' },
-      { value: child.stats.weight && child.stats.weight !== '—' ? child.stats.weight + ' kg' : '—', label: '最近体重', target: '.cover-panel-measures' }
+      { value: child.stats.videos, label: '段视频', target: '.growth-moments' }
     ];
     const todoNow = new Date();
     const todoCutoff = new Date(todoNow.getFullYear(), todoNow.getMonth(), todoNow.getDate() + 30);
@@ -2355,42 +2358,50 @@
     const todoToday = todayISO();
     todoItems.sort(function (a, b) { return a.date.localeCompare(b.date); });
     const todoOverdueCount = todoItems.filter(function (item) { return item.date < todoToday; }).length;
-    const coverTodos = '<div class="cover-todos' + (todoOverdueCount ? ' has-overdue' : '') + '">' +
-      '<div class="cover-todos-head"><strong>待办提醒</strong><span class="cover-todos-meta">' +
+    const coverTodos = '<div class="cover-card cover-card-todos' + (todoOverdueCount ? ' has-overdue' : '') + '">' +
+      '<div class="cover-card-head"><strong>待办提醒</strong><span class="cover-todos-meta">' +
         (todoOverdueCount ? '<em>' + todoOverdueCount + ' 项已逾期</em> · ' : '') +
         '近 30 天 ' + todoItems.length + ' 项</span></div>' +
-      (todoItems.length
-        ? '<ol class="cover-todo-list">' + todoItems.slice(0, 6).map(function (item, index) {
-            const overdue = item.date < todoToday;
-            const overdueDays = overdue ? Math.abs(daysUntil(item.date)) : 0;
-            let attrs = ' data-action="scroll-health"';
-            if (item.action === 'note') attrs = ' data-action="open-note" data-note-id="' + esc(item.id) + '"';
-            if (item.action === 'asset') attrs = ' data-action="open-asset" data-asset-id="' + esc(item.id) + '"';
-            return '<li><button class="cover-todo-row' + (overdue ? ' is-overdue' : '') + '" type="button"' + attrs + '>' +
-              '<span class="cover-todo-index">' + (index + 1) + '</span>' +
-              '<span class="cover-todo-main"><strong>' + esc(item.title) + '</strong><small>' + esc(item.type) + ' · ' + esc(formatDate(item.date)) + '</small></span>' +
-              (overdue
-                ? '<span class="cover-todo-overdue">逾期 ' + overdueDays + ' 天</span>'
-                : '<span class="cover-todo-date">' + esc(formatDate(item.date)) + '</span>') +
-            '</button></li>';
-          }).join('') + '</ol>'
-        : '<p class="cover-todos-empty">未来 30 天没有待办。</p>') +
-      (todoItems.length ? '<button class="text-link cover-todos-more" type="button" data-action="reminder-center">打开提醒中心 ' + icon('arrow-right', 11) + '</button>' : '') +
-    '</div>';
-    const measureDataPanel = '<div class="cover-panel cover-panel-measures">' +
-      '<div class="cover-panel-title"><strong>成长数据</strong>' +
-        (cloudReady ? '<button class="text-mini" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">记录</button>' : '') +
+      '<div class="cover-card-body">' +
+        (todoItems.length
+          ? '<ol class="cover-todo-list">' + todoItems.slice(0, 6).map(function (item, index) {
+              const overdue = item.date < todoToday;
+              const overdueDays = overdue ? Math.abs(daysUntil(item.date)) : 0;
+              let attrs = ' data-action="scroll-health"';
+              if (item.action === 'note') attrs = ' data-action="open-note" data-note-id="' + esc(item.id) + '"';
+              if (item.action === 'asset') attrs = ' data-action="open-asset" data-asset-id="' + esc(item.id) + '"';
+              return '<li><button class="cover-todo-row' + (overdue ? ' is-overdue' : '') + '" type="button"' + attrs + '>' +
+                '<span class="cover-todo-index">' + (index + 1) + '</span>' +
+                '<span class="cover-todo-main"><strong>' + esc(item.title) + '</strong><small>' + esc(item.type) + ' · ' + esc(formatDate(item.date)) + '</small></span>' +
+                (overdue
+                  ? '<span class="cover-todo-overdue">逾期 ' + overdueDays + ' 天</span>'
+                  : '<span class="cover-todo-date">' + esc(formatDate(item.date)) + '</span>') +
+              '</button></li>';
+            }).join('') + '</ol>'
+          : '<p class="cover-todos-empty">未来 30 天没有待办。</p>') +
       '</div>' +
-      '<div class="measure-row"><div class="measure-head"><span>身高</span><strong>' + heightText + '</strong></div><div class="measure-track"><span style="width:' + heightWidth + '"></span></div></div>' +
-      '<div class="measure-row"><div class="measure-head"><span>体重</span><strong>' + weightText + '</strong></div><div class="measure-track amber"><span style="width:' + weightWidth + '"></span></div></div>' +
-      bmiHTML +
-      '<div class="measure-note">' + esc(measureNote) + '</div>' +
+      (todoItems.length ? '<div class="cover-card-foot"><button class="text-link cover-todos-more" type="button" data-action="reminder-center">打开提醒中心 ' + icon('arrow-right', 11) + '</button></div>' : '') +
     '</div>';
-    const historyPanel = '<div class="cover-panel cover-panel-history">' + measureSection + '</div>';
-    const coverGrid = '<div class="growth-cover-grid">' +
-      '<div class="growth-cover-todos-col">' + coverTodos + '</div>' +
-      '<div class="growth-cover-data-col">' + measureDataPanel + historyPanel + '</div>' +
+    const trendCard = '<div class="cover-card cover-card-trend">' +
+      '<div class="cover-card-head"><strong>生长趋势</strong></div>' +
+      '<div class="cover-card-body">' +
+        '<div class="measure-row"><div class="measure-head"><span>身高</span><strong>' + heightText + '</strong></div><div class="measure-track"><span style="width:' + heightWidth + '"></span></div></div>' +
+        '<div class="measure-row"><div class="measure-head"><span>体重</span><strong>' + weightText + '</strong></div><div class="measure-track amber"><span style="width:' + weightWidth + '"></span></div></div>' +
+        bmiHTML +
+        '<div class="measure-note">' + esc(measureNote) + '</div>' +
+      '</div>' +
     '</div>';
+    const historyCard = '<div class="cover-card cover-card-history">' +
+      '<div class="cover-card-head"><strong>历史记录</strong>' +
+        (cloudReady ? '<button class="btn btn-primary btn-sm" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">' + icon('plus', 12) + '记录一次</button>' : '') +
+      '</div>' +
+      '<div class="cover-card-body">' +
+        (measures.length
+          ? '<div class="measure-timeline">' + measureRows + '</div>'
+          : '<div class="measure-empty">还没有身高体重记录。</div>') +
+      '</div>' +
+    '</div>';
+    const coverContent = '<div class="growth-cover-content">' + coverTodos + trendCard + historyCard + '</div>';
     const growthCover = '<section class="growth-cover" style="--member-soft:' + member.soft + ';--member-color:' + member.color + '">' +
       '<div class="growth-cover-top">' +
         '<div class="growth-cover-photo">' + coverPhoto + '</div>' +
@@ -2402,19 +2413,21 @@
         '</div>' +
       '</div>' +
       '<div class="growth-cover-stats">' +
-        coverStats.map(function (item) {
-          return '<button class="cover-stat" type="button" data-action="scroll-to" data-target="' + esc(item.target) + '"><strong>' + esc(String(item.value)) + '</strong><span>' + esc(item.label) + '</span></button>';
+        miniStats.map(function (item) {
+          return '<button class="cover-stat cover-stat-mini" type="button" data-action="scroll-to" data-target="' + esc(item.target) + '"><strong>' + esc(String(item.value)) + '</strong><span>' + esc(item.label) + '</span></button>';
         }).join('') +
+        '<button class="cover-stat cover-stat-growth" type="button" data-action="scroll-to" data-target=".cover-card-trend">' +
+          '<span class="cover-growth-label">' + icon('sprout', 12) + ' 当前生长</span>' +
+          '<strong>' + heightDisplay + '<em>·</em>' + weightDisplay + '</strong>' +
+          '<span class="cover-growth-meta">BMI ' + esc(bmiValue) + (bmiStatus ? ' · ' + esc(bmiStatus) : '') + '</span>' +
+        '</button>' +
       '</div>' +
-      coverGrid +
+      coverContent +
       '<div class="growth-cover-actions">' +
         '<button class="btn btn-primary" type="button" data-action="add-growth" data-owner="' + esc(child.memberId) + '">' + icon('plus', 15) + '记录这一刻</button>' +
-        (wallPhotos.length > 1
-          ? '<button class="btn btn-outline" type="button" data-action="growth-slideshow" data-owner="' + esc(child.memberId) + '">' + icon('play', 15) + '播放相册</button>'
-          : '') +
         (child.demo
-          ? '<button class="btn btn-outline" type="button" data-action="demo-link" data-context="成长网盘相册">' + icon('image', 15) + '查看全部照片</button>'
-          : '<button class="btn btn-outline" type="button" data-view="library">' + icon('library', 15) + '查看全部资料</button>') +
+          ? '<button class="btn btn-outline" type="button" data-action="demo-link" data-context="成长网盘相册">' + icon('image', 15) + '查看全部资料</button>'
+          : '<button class="btn btn-outline" type="button" data-action="growth-materials" data-owner="' + esc(child.memberId) + '">' + icon('library', 15) + '查看全部资料</button>') +
       '</div>' +
     '</section>';
 

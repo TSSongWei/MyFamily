@@ -2473,3 +2473,37 @@
 .growth-cover-actions { margin-top: 10px; padding-top: 8px; gap: 6px; }
 .cover-panel .measure-row { margin-bottom: 6px; }
 .cover-panel .measure-note { margin-top: 6px; }
+
+/* 成长封面：统计层级 + 三张等高卡 */
+.growth-cover-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.9fr); gap: 8px; }
+.cover-stat-mini { padding: 8px 10px; }
+.cover-stat-mini strong { font-size: 17px; }
+.cover-stat-mini span { font-size: 8px; }
+.cover-stat-growth { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 8px 12px; background: var(--accent-soft); border-color: rgba(169, 101, 71, 0.28); }
+.cover-growth-label { display: flex; align-items: center; gap: 4px; color: var(--accent-deep); font-size: 8px; letter-spacing: 0.06em; }
+.cover-stat-growth strong { font-size: 17px; font-weight: 650; }
+.cover-stat-growth strong i { margin-left: 1px; color: var(--ink-2); font-size: 9px; font-style: normal; font-weight: 500; }
+.cover-stat-growth strong em { margin: 0 5px; color: var(--muted); font-style: normal; }
+.cover-growth-meta { color: var(--ink-2); font-size: 8.5px; }
+
+.growth-cover-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 8px; margin-top: 8px; }
+.cover-card { box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; height: 210px; padding: 10px 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.cover-card-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.cover-card-head strong { font-size: 10.5px; font-weight: 650; }
+.cover-card-body { flex: 1; min-height: 0; overflow-y: auto; }
+.cover-card-body::-webkit-scrollbar { width: 5px; }
+.cover-card-body::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
+.cover-card-foot { flex: none; padding-top: 6px; }
+.cover-card .measure-row { margin-bottom: 6px; }
+.cover-card .measure-timeline { max-height: none; border: 0; box-shadow: none; }
+.cover-todos-meta { color: var(--muted); font-size: 8.5px; }
+.cover-todos-meta em { color: var(--red); font-style: normal; font-weight: 650; }
+.cover-card-todos .cover-todo-list { margin-top: 0; }
+.cover-card-history .measure-timeline .measure-row { padding: 7px 8px; }
+.cover-card-history .btn-sm { height: 26px; padding: 0 8px; font-size: 8.5px; }
+@media (max-width: 900px) {
+  .growth-cover-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cover-stat-growth { grid-column: 1 / -1; }
+  .growth-cover-content { grid-template-columns: 1fr; }
+  .cover-card { height: 200px; }
+}

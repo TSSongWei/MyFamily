@@ -1032,7 +1032,7 @@
     { title: 'A群流脑疫苗', doses: [{ n: 1, m: 6 }, { n: 2, m: 9 }] },
     { title: 'A+C群流脑疫苗', doses: [{ n: 1, m: 36 }, { n: 2, m: 72 }] },
     { title: '甲肝减毒疫苗', doses: [{ n: 1, m: 18 }] },
-    { title: '水痘疫苗', optional: true, doses: [{ n: 1, m: 12 }, { n: 2, m: 48, note: '广东建议 4 岁第 2 剂（自费）' }] }
+    { title: '水痘疫苗', optional: true, doses: [{ n: 1, m: 12 }, { n: 2, m: 48, note: '广东省建议 4 岁第 2 剂（自费）' }] }
   ];
 
   // 广东 0–6 岁儿童健康管理（儿保）时间表。
@@ -1253,13 +1253,13 @@
     const head = '<div class="section-head">' +
         '<div class="section-title-wrap">' +
           '<div class="section-eyebrow">HEALTH &amp; VACCINES</div>' +
-          '<h2 class="section-title">疫苗与儿保 <span class="section-count">按广东程序推算</span></h2>' +
+          '<h2 class="section-title">疫苗与儿保 <span class="section-count">依据国家免疫规划及广东省接种程序</span></h2>' +
         '</div>' +
       '</div>';
 
     if (!plan) {
       return '<section class="growth-health">' + head +
-        '<div class="health-empty">给' + esc(child.name) + '设置生日后，这里会按广东儿童免疫程序自动推算下一针和儿保体检时间。</div>' +
+        '<div class="health-empty">给' + esc(child.name) + '设置生日后，这里会依据国家免疫规划及广东省接种程序，自动推算下一针和儿保体检时间。</div>' +
       '</section>';
     }
 

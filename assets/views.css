@@ -2322,3 +2322,18 @@
 @media (max-width: 900px) {
   .growth-cover-panels { grid-template-columns: 1fr; }
 }
+
+/* 封面 · 左侧待办 / 右侧数据，紧凑布局 */
+.growth-cover { padding: clamp(20px, 2.4vw, 30px); }
+.growth-cover-photo { width: 130px; height: 130px; }
+.growth-cover-stats { margin-top: 18px; }
+.growth-cover-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 16px; align-items: stretch; }
+.growth-cover-todos-col { min-width: 0; }
+.growth-cover-todos-col .cover-todos { height: 100%; margin-top: 0; }
+.growth-cover-data-col { display: grid; gap: 12px; min-width: 0; }
+.cover-panel { padding: 12px; }
+.cover-panel .measure-timeline { max-height: 220px; overflow: auto; }
+.cover-todos { padding: 12px 14px; }
+@media (max-width: 900px) {
+  .growth-cover-grid { grid-template-columns: 1fr; }
+}

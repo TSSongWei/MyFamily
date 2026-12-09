@@ -2311,7 +2311,7 @@
     const coverStats = [
       { value: child.stats.records, label: '条成长动态', target: '.growth-main' },
       { value: photoStat, label: '张照片', target: '.photo-wall' },
-      { value: child.stats.videos, label: '段视频', target: '.cover-panel-videos' },
+      { value: child.stats.videos, label: '段视频', target: '.growth-main' },
       { value: child.stats.height && child.stats.height !== '—' ? child.stats.height + ' cm' : '—', label: '最近身高', target: '.cover-panel-measures' },
       { value: child.stats.weight && child.stats.weight !== '—' ? child.stats.weight + ' kg' : '—', label: '最近体重', target: '.cover-panel-measures' }
     ];
@@ -2378,29 +2378,19 @@
         : '<p class="cover-todos-empty">未来 30 天没有待办。</p>') +
       (todoItems.length ? '<button class="text-link cover-todos-more" type="button" data-action="reminder-center">打开提醒中心 ' + icon('arrow-right', 11) + '</button>' : '') +
     '</div>';
-    const coverPanels = '<div class="growth-cover-panels">' +
-      '<div class="cover-panel cover-panel-measures">' +
-        '<div class="cover-panel-title"><strong>成长数据</strong>' +
-          (cloudReady ? '<button class="text-mini" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">记录</button>' : '') +
-        '</div>' +
-        '<div class="measure-row"><div class="measure-head"><span>身高</span><strong>' + heightText + '</strong></div><div class="measure-track"><span style="width:' + heightWidth + '"></span></div></div>' +
-        '<div class="measure-row"><div class="measure-head"><span>体重</span><strong>' + weightText + '</strong></div><div class="measure-track amber"><span style="width:' + weightWidth + '"></span></div></div>' +
-        bmiHTML +
-        '<div class="measure-note">' + esc(measureNote) + '</div>' +
+    const measureDataPanel = '<div class="cover-panel cover-panel-measures">' +
+      '<div class="cover-panel-title"><strong>成长数据</strong>' +
+        (cloudReady ? '<button class="text-mini" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">记录</button>' : '') +
       '</div>' +
-      '<div class="cover-panel cover-panel-history">' + measureSection + '</div>' +
-      '<div class="cover-panel cover-panel-videos">' +
-        '<div class="cover-panel-title"><strong>最近视频</strong></div>' +
-        '<div>' + (videosHTML || '<div class="growth-side-empty">还没有视频资料</div>') + '</div>' +
-      '</div>' +
-      '<div class="cover-panel cover-panel-album">' +
-        '<div class="cover-album"' + albumStyle + '>' +
-          albumImg +
-          '<strong>' + esc(child.name) + '的成长资料</strong>' +
-          '<small>' + esc(albumCaption) + '</small>' +
-          albumButton +
-        '</div>' +
-      '</div>' +
+      '<div class="measure-row"><div class="measure-head"><span>身高</span><strong>' + heightText + '</strong></div><div class="measure-track"><span style="width:' + heightWidth + '"></span></div></div>' +
+      '<div class="measure-row"><div class="measure-head"><span>体重</span><strong>' + weightText + '</strong></div><div class="measure-track amber"><span style="width:' + weightWidth + '"></span></div></div>' +
+      bmiHTML +
+      '<div class="measure-note">' + esc(measureNote) + '</div>' +
+    '</div>';
+    const historyPanel = '<div class="cover-panel cover-panel-history">' + measureSection + '</div>';
+    const coverGrid = '<div class="growth-cover-grid">' +
+      '<div class="growth-cover-todos-col">' + coverTodos + '</div>' +
+      '<div class="growth-cover-data-col">' + measureDataPanel + historyPanel + '</div>' +
     '</div>';
     const growthCover = '<section class="growth-cover" style="--member-soft:' + member.soft + ';--member-color:' + member.color + '">' +
       '<div class="growth-cover-top">' +
@@ -2417,8 +2407,7 @@
           return '<button class="cover-stat" type="button" data-action="scroll-to" data-target="' + esc(item.target) + '"><strong>' + esc(String(item.value)) + '</strong><span>' + esc(item.label) + '</span></button>';
         }).join('') +
       '</div>' +
-      coverTodos +
-      coverPanels +
+      coverGrid +
       '<div class="growth-cover-actions">' +
         '<button class="btn btn-primary" type="button" data-action="add-growth" data-owner="' + esc(child.memberId) + '">' + icon('plus', 15) + '记录这一刻</button>' +
         (wallPhotos.length > 1

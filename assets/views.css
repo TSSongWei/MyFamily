@@ -2517,3 +2517,9 @@
 @media (max-width: 900px) {
   .growth-cover-content .cover-card { height: 145px; }
 }
+
+/* 卡片内可滚动但隐藏滚动条 */
+.cover-card-body { scrollbar-width: none; -ms-overflow-style: none; }
+.cover-card-body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.cover-todo-list { scrollbar-width: none; -ms-overflow-style: none; }
+.cover-todo-list::-webkit-scrollbar { display: none; width: 0; height: 0; }

@@ -1247,8 +1247,9 @@
     const checkTitle = nextCheck ? nextCheck.title : '暂无';
     const checkSub = nextCheck ? formatDate(nextCheck.record ? nextCheck.record.givenOn : nextCheck.dueOn) + ' · ' + (nextCheck.record ? '已记录' : healthRelative(nextCheck.dueOn)) : '';
 
-    const pendingShotsHTML = plan.pendingShots.length
-      ? plan.pendingShots.map(function (s) { return pendingShotHTML(s, child.memberId); }).join('')
+    const requiredPendingShots = plan.pendingShots.filter(function (s) { return !s.optional; });
+    const pendingShotsHTML = requiredPendingShots.length
+      ? requiredPendingShots.map(function (s) { return pendingShotHTML(s, child.memberId); }).join('')
       : '<li class="health-empty-row">免疫规划疫苗都按程序完成了。</li>';
     const checkupsHTML = plan.pendingCheckups.length
       ? plan.pendingCheckups.map(function (c) { return checkupRowHTML(c, child.memberId); }).join('')
@@ -1270,7 +1271,7 @@
       '</div>' +
       '<div class="health-grid">' +
         '<div class="health-panel">' +
-          '<div class="health-panel-head"><strong>待接种</strong><span>' + plan.pendingShots.length + ' 项</span></div>' +
+          '<div class="health-panel-head"><strong>待接种 <small>免疫规划</small></strong><span>' + requiredPendingShots.length + ' 项</span></div>' +
           '<ul class="health-list is-scroll">' + pendingShotsHTML + '</ul>' +
         '</div>' +
         '<div class="health-panel">' +

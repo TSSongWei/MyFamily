@@ -2377,3 +2377,11 @@
 /* 成长里程碑空状态独立展示 */
 .milestone-empty { max-width: 560px; margin: 0 auto; padding: 28px 24px; border: 1px dashed var(--line); border-radius: 18px; background: var(--surface); }
 .growth-materials-jump { margin: 16px 0 4px; }
+
+/* 成长里程碑模块 */
+.growth-moments { margin-top: 24px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
+.growth-moments-head h2 { font-family: var(--font-serif); font-size: 20px; font-weight: 630; letter-spacing: -0.02em; }
+.growth-moments-head p { margin-top: 3px; color: var(--muted); font-size: 10.5px; }
+.growth-moments-body { margin-top: 14px; }
+.growth-moments-foot { display: flex; justify-content: flex-end; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.growth-moments .milestone-empty { max-width: none; padding: 32px 16px; border: 0; background: transparent; }

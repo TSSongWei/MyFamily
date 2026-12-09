@@ -2391,3 +2391,11 @@
 .growth-cover-todos-col .cover-todos { display: flex; flex-direction: column; height: 100%; }
 .growth-cover-todos-col .cover-todo-list { flex: 1; min-height: 0; overflow: auto; }
 .growth-cover-todos-col .cover-todos-more { margin-top: auto; }
+
+/* 待办按内容高度，列表超高才滚动 */
+.growth-cover-grid { align-items: start; }
+.growth-cover-todos-col .cover-todos { height: auto; }
+.growth-cover-todos-col .cover-todo-list { flex: none; max-height: 210px; overflow-y: auto; }
+.growth-cover-todos-col .cover-todos-more { margin-top: 10px; }
+.cover-todo-list::-webkit-scrollbar { width: 4px; }
+.cover-todo-list::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }

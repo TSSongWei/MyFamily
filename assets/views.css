@@ -2299,3 +2299,7 @@
 .cover-todo-row.is-overdue .cover-todo-index { background: var(--red); color: var(--surface); }
 .cover-todo-row.is-overdue .cover-todo-main strong { color: var(--red); }
 .cover-todo-overdue { color: var(--red); font-size: 9px; font-weight: 650; white-space: nowrap; }
+
+/* 封面统计快捷入口 */
+.cover-stat { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s, transform 0.15s; }
+.cover-stat:hover { border-color: var(--line-strong); background: var(--surface-soft); transform: translateY(-1px); }

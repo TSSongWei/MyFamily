@@ -2302,11 +2302,11 @@
       ? '<img src="' + esc(heroSrc) + '" alt="' + esc(child.name) + '" onerror="this.remove()">'
       : '<span class="growth-cover-initial">' + esc(member.initial) + '</span>';
     const coverStats = [
-      { value: child.stats.records, label: '条成长动态' },
-      { value: photoStat, label: '张照片' },
-      { value: child.stats.videos, label: '段视频' },
-      { value: child.stats.height && child.stats.height !== '—' ? child.stats.height + ' cm' : '—', label: '最近身高' },
-      { value: child.stats.weight && child.stats.weight !== '—' ? child.stats.weight + ' kg' : '—', label: '最近体重' }
+      { value: child.stats.records, label: '条成长动态', target: '.growth-main' },
+      { value: photoStat, label: '张照片', target: '.photo-wall' },
+      { value: child.stats.videos, label: '段视频', target: '.growth-side-videos' },
+      { value: child.stats.height && child.stats.height !== '—' ? child.stats.height + ' cm' : '—', label: '最近身高', target: '.growth-side-measures' },
+      { value: child.stats.weight && child.stats.weight !== '—' ? child.stats.weight + ' kg' : '—', label: '最近体重', target: '.growth-side-measures' }
     ];
     const todoNow = new Date();
     const todoCutoff = new Date(todoNow.getFullYear(), todoNow.getMonth(), todoNow.getDate() + 30);
@@ -2383,7 +2383,7 @@
       '</div>' +
       '<div class="growth-cover-stats">' +
         coverStats.map(function (item) {
-          return '<div class="cover-stat"><strong>' + esc(String(item.value)) + '</strong><span>' + esc(item.label) + '</span></div>';
+          return '<button class="cover-stat" type="button" data-action="scroll-to" data-target="' + esc(item.target) + '"><strong>' + esc(String(item.value)) + '</strong><span>' + esc(item.label) + '</span></button>';
         }).join('') +
       '</div>' +
       coverTodos +
@@ -2416,7 +2416,7 @@
           '<div class="timeline">' + timeline + '</div>' +
         '</div>' +
         '<aside class="growth-side" aria-label="成长数据">' +
-          '<div class="growth-side-card">' +
+          '<div class="growth-side-card growth-side-measures">' +
             '<div class="growth-side-title"><strong>成长数据</strong>' +
               (cloudReady
                 ? '<button class="text-mini" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">记录</button>'
@@ -2428,7 +2428,7 @@
             '<div class="measure-note">' + esc(measureNote) + '</div>' +
           '</div>' +
           measureSection +
-          '<div class="growth-side-card">' +
+          '<div class="growth-side-card growth-side-videos">' +
             '<div class="growth-side-title"><strong>最近视频</strong>' + (child.demo ? '<button class="text-mini" type="button" data-action="demo-link" data-context="成长视频">全部</button>' : '') + '</div>' +
             '<div>' + (videosHTML || '<div class="growth-side-empty">还没有视频资料</div>') + '</div>' +
           '</div>' +
@@ -7160,6 +7160,13 @@
           state.library[key] = key === 'query' ? '' : 'all';
           state.library.limit = 24;
           render();
+          return;
+        }
+        case 'scroll-to': {
+          event.preventDefault();
+          const selector = actionEl.dataset.target;
+          const target = selector ? document.querySelector(selector) : null;
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
           return;
         }
         case 'scroll-health': {

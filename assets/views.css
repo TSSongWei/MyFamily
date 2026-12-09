@@ -2279,3 +2279,15 @@
   .growth-cover-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .growth-cover-actions .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* 待办：30 天内、跨类型、编号单条 */
+.cover-todos { padding: 14px 16px; }
+.cover-todo-list { display: grid; gap: 2px; margin: 8px 0 0; padding: 0; list-style: none; }
+.cover-todo-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cover-todo-row:hover { background: rgba(255, 255, 255, 0.55); }
+.cover-todo-index { display: grid; place-items: center; width: 18px; height: 18px; flex: none; border-radius: 50%; background: var(--surface); color: var(--accent-deep); font-family: var(--font-mono); font-size: 9px; }
+.cover-todo-main { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
+.cover-todo-main strong { overflow: hidden; font-size: 10.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cover-todo-main small { color: var(--muted); font-size: 8.5px; }
+.cover-todo-date { color: var(--accent-deep); font-family: var(--font-mono); font-size: 8.5px; white-space: nowrap; }
+.cover-todos-empty { margin-top: 6px; color: var(--ink-2); font-size: 10px; }

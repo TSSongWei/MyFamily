@@ -2282,35 +2282,6 @@
       '</button>';
     })();
     const healthPlanSide = computeHealthPlan(member, healthEvents.filter(function (r) { return r.memberId === child.memberId; }));
-    const reminderItems = [];
-    if (healthPlanSide) {
-      healthPlanSide.pendingShots.forEach(function (shot) {
-        reminderItems.push({
-          kind: 'vaccine',
-          title: shot.title + (shot.dose ? ' 第 ' + shot.dose + ' 剂' : ''),
-          dueOn: shot.dueOn,
-          optional: shot.optional
-        });
-      });
-      healthPlanSide.pendingCheckups.forEach(function (checkup) {
-        reminderItems.push({ kind: 'checkup', title: checkup.title, dueOn: checkup.dueOn, optional: false });
-      });
-      reminderItems.sort(function (a, b) { return a.dueOn.localeCompare(b.dueOn); });
-    }
-    const reminderCard = reminderItems.length
-      ? '<div class="hero-reminders">' +
-          '<div class="growth-side-title"><strong>待办提醒</strong><span class="text-mini">' + reminderItems.length + ' 项</span></div>' +
-          '<div class="reminder-mini-list">' +
-            reminderItems.slice(0, 6).map(function (item) {
-              return '<button class="reminder-mini-row" type="button" data-action="scroll-health">' +
-                '<span class="reminder-mini-main"><strong>' + esc(item.title) + '</strong><small>' + (item.kind === 'checkup' ? '儿保体检' : (item.optional ? '自费建议' : '疫苗')) + '</small></span>' +
-                '<span class="reminder-mini-date">' + esc(formatDate(item.dueOn)) + '</span>' +
-              '</button>';
-            }).join('') +
-          '</div>' +
-          '<button class="text-link reminder-mini-more" type="button" data-action="scroll-health">查看全部 ' + icon('arrow-right', 11) + '</button>' +
-        '</div>'
-      : '';
     const albumStyle = child.cover ? '' : ' style="background:linear-gradient(135deg,' + member.color + ',' + member.soft + ')"';
     const albumImg = child.cover ? '<img src="' + esc(child.cover) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
     const albumButton = child.demo
@@ -2337,23 +2308,61 @@
       { value: child.stats.height && child.stats.height !== '—' ? child.stats.height + ' cm' : '—', label: '最近身高' },
       { value: child.stats.weight && child.stats.weight !== '—' ? child.stats.weight + ' kg' : '—', label: '最近体重' }
     ];
-    const coverTodos = reminderItems.length
-      ? '<div class="cover-todos">' +
-          '<div class="cover-todos-head"><strong>待办提醒</strong><span>' + reminderItems.length + ' 项</span></div>' +
-          '<div class="reminder-mini-list">' +
-            reminderItems.slice(0, 5).map(function (item) {
-              return '<button class="reminder-mini-row" type="button" data-action="scroll-health">' +
-                '<span class="reminder-mini-main"><strong>' + esc(item.title) + '</strong><small>' + (item.kind === 'checkup' ? '儿保体检' : (item.optional ? '自费建议' : '疫苗')) + '</small></span>' +
-                '<span class="reminder-mini-date">' + esc(formatDate(item.dueOn)) + '</span>' +
-              '</button>';
-            }).join('') +
-          '</div>' +
-          '<button class="text-link cover-todos-more" type="button" data-action="scroll-health">查看全部 ' + icon('arrow-right', 11) + '</button>' +
-        '</div>'
-      : '<div class="cover-todos is-empty">' +
-          '<div class="cover-todos-head"><strong>待办提醒</strong><span>0 项</span></div>' +
-          '<p>暂无待办，疫苗和儿保都按程序进行。</p>' +
-        '</div>';
+    const todoNow = new Date();
+    const todoCutoff = new Date(todoNow.getFullYear(), todoNow.getMonth(), todoNow.getDate() + 30);
+    const todoCutoffISO = isoFromDate(todoCutoff);
+    const todoItems = [];
+    if (healthPlanSide) {
+      healthPlanSide.pendingShots.forEach(function (shot) {
+        if (shot.dueOn > todoCutoffISO) return;
+        todoItems.push({
+          type: shot.optional ? '自费建议' : '疫苗',
+          title: shot.title + (shot.dose ? ' 第 ' + shot.dose + ' 剂' : ''),
+          date: shot.dueOn,
+          action: 'health'
+        });
+      });
+      healthPlanSide.pendingCheckups.forEach(function (checkup) {
+        if (checkup.dueOn > todoCutoffISO) return;
+        todoItems.push({ type: '儿保体检', title: checkup.title, date: checkup.dueOn, action: 'health' });
+      });
+    }
+    notes.forEach(function (note) {
+      const next = noteNextRemind(note);
+      if (!next) return;
+      const when = new Date(next.at);
+      if (isNaN(when.getTime())) return;
+      const day = new Date(when.getFullYear(), when.getMonth(), when.getDate());
+      if (day > todoCutoff) return;
+      todoItems.push({
+        type: '笔记',
+        title: note.title,
+        date: isoFromDate(day),
+        action: 'note',
+        id: note.id
+      });
+    });
+    assets.forEach(function (asset) {
+      if (!asset.expiry || asset.expiry > todoCutoffISO) return;
+      todoItems.push({ type: '资料到期', title: asset.title, date: asset.expiry, action: 'asset', id: asset.id });
+    });
+    todoItems.sort(function (a, b) { return a.date.localeCompare(b.date); });
+    const coverTodos = '<div class="cover-todos">' +
+      '<div class="cover-todos-head"><strong>待办提醒</strong><span>未来 30 天 · ' + todoItems.length + ' 项</span></div>' +
+      (todoItems.length
+        ? '<ol class="cover-todo-list">' + todoItems.slice(0, 6).map(function (item, index) {
+            let attrs = ' data-action="scroll-health"';
+            if (item.action === 'note') attrs = ' data-action="open-note" data-note-id="' + esc(item.id) + '"';
+            if (item.action === 'asset') attrs = ' data-action="open-asset" data-asset-id="' + esc(item.id) + '"';
+            return '<li><button class="cover-todo-row" type="button"' + attrs + '>' +
+              '<span class="cover-todo-index">' + (index + 1) + '</span>' +
+              '<span class="cover-todo-main"><strong>' + esc(item.title) + '</strong><small>' + esc(item.type) + '</small></span>' +
+              '<span class="cover-todo-date">' + esc(formatDate(item.date)) + '</span>' +
+            '</button></li>';
+          }).join('') + '</ol>'
+        : '<p class="cover-todos-empty">未来 30 天没有待办。</p>') +
+      (todoItems.length ? '<button class="text-link cover-todos-more" type="button" data-action="reminder-center">打开提醒中心 ' + icon('arrow-right', 11) + '</button>' : '') +
+    '</div>';
     const growthCover = '<section class="growth-cover" style="--member-soft:' + member.soft + ';--member-color:' + member.color + '">' +
       '<div class="growth-cover-top">' +
         '<div class="growth-cover-photo">' + coverPhoto + '</div>' +

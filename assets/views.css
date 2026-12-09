@@ -2291,3 +2291,11 @@
 .cover-todo-main small { color: var(--muted); font-size: 8.5px; }
 .cover-todo-date { color: var(--accent-deep); font-family: var(--font-mono); font-size: 8.5px; white-space: nowrap; }
 .cover-todos-empty { margin-top: 6px; color: var(--ink-2); font-size: 10px; }
+
+/* 逾期待办强调 */
+.cover-todos.has-overdue { border-color: rgba(180, 91, 77, 0.42); background: var(--red-soft); }
+.cover-todos.has-overdue .cover-todos-head strong { color: var(--red); }
+.cover-todos-meta em { color: var(--red); font-style: normal; font-weight: 700; }
+.cover-todo-row.is-overdue .cover-todo-index { background: var(--red); color: var(--surface); }
+.cover-todo-row.is-overdue .cover-todo-main strong { color: var(--red); }
+.cover-todo-overdue { color: var(--red); font-size: 9px; font-weight: 650; white-space: nowrap; }

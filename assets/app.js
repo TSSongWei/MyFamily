@@ -2346,18 +2346,26 @@
       if (!asset.expiry || asset.expiry > todoCutoffISO) return;
       todoItems.push({ type: '资料到期', title: asset.title, date: asset.expiry, action: 'asset', id: asset.id });
     });
+    const todoToday = todayISO();
     todoItems.sort(function (a, b) { return a.date.localeCompare(b.date); });
-    const coverTodos = '<div class="cover-todos">' +
-      '<div class="cover-todos-head"><strong>待办提醒</strong><span>未来 30 天 · ' + todoItems.length + ' 项</span></div>' +
+    const todoOverdueCount = todoItems.filter(function (item) { return item.date < todoToday; }).length;
+    const coverTodos = '<div class="cover-todos' + (todoOverdueCount ? ' has-overdue' : '') + '">' +
+      '<div class="cover-todos-head"><strong>待办提醒</strong><span class="cover-todos-meta">' +
+        (todoOverdueCount ? '<em>' + todoOverdueCount + ' 项已逾期</em> · ' : '') +
+        '近 30 天 ' + todoItems.length + ' 项</span></div>' +
       (todoItems.length
         ? '<ol class="cover-todo-list">' + todoItems.slice(0, 6).map(function (item, index) {
+            const overdue = item.date < todoToday;
+            const overdueDays = overdue ? Math.abs(daysUntil(item.date)) : 0;
             let attrs = ' data-action="scroll-health"';
             if (item.action === 'note') attrs = ' data-action="open-note" data-note-id="' + esc(item.id) + '"';
             if (item.action === 'asset') attrs = ' data-action="open-asset" data-asset-id="' + esc(item.id) + '"';
-            return '<li><button class="cover-todo-row" type="button"' + attrs + '>' +
+            return '<li><button class="cover-todo-row' + (overdue ? ' is-overdue' : '') + '" type="button"' + attrs + '>' +
               '<span class="cover-todo-index">' + (index + 1) + '</span>' +
-              '<span class="cover-todo-main"><strong>' + esc(item.title) + '</strong><small>' + esc(item.type) + '</small></span>' +
-              '<span class="cover-todo-date">' + esc(formatDate(item.date)) + '</span>' +
+              '<span class="cover-todo-main"><strong>' + esc(item.title) + '</strong><small>' + esc(item.type) + ' · ' + esc(formatDate(item.date)) + '</small></span>' +
+              (overdue
+                ? '<span class="cover-todo-overdue">逾期 ' + overdueDays + ' 天</span>'
+                : '<span class="cover-todo-date">' + esc(formatDate(item.date)) + '</span>') +
             '</button></li>';
           }).join('') + '</ol>'
         : '<p class="cover-todos-empty">未来 30 天没有待办。</p>') +

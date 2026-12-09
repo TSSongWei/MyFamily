@@ -2180,7 +2180,6 @@
                   '<div class="photo-grid">' + group.photos.map(function (entry) { return photoTile(entry.photo, entry.index); }).join('') + '</div>' +
                 '</div>';
               }).join('') +
-              '<div class="photo-grid photo-add-grid"><button class="photo-add-tile" type="button" data-action="growth-upload" data-owner="' + esc(child.memberId) + '">' + icon('plus', 20) + '<span>继续添加</span></button></div>' +
             '</div>' +
             (wallPhotos.length > visiblePhotos.length
               ? '<div class="photo-more"><button class="btn btn-outline btn-sm" type="button" data-action="growth-more-photos">' + icon('chevron-down', 12) + ' 加载更多照片（还有 ' + (wallPhotos.length - visiblePhotos.length) + ' 张）</button></div>'

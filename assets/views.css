@@ -2292,13 +2292,13 @@
 .cover-todo-date { color: var(--accent-deep); font-family: var(--font-mono); font-size: 8.5px; white-space: nowrap; }
 .cover-todos-empty { margin-top: 6px; color: var(--ink-2); font-size: 10px; }
 
-/* 逾期待办强调 */
-.cover-todos.has-overdue { border-color: rgba(180, 91, 77, 0.42); background: var(--red-soft); }
-.cover-todos.has-overdue .cover-todos-head strong { color: var(--red); }
-.cover-todos-meta em { color: var(--red); font-style: normal; font-weight: 700; }
+/* 逾期待办强调：只标序号和逾期天数，整体保持正常 */
+.cover-todos.has-overdue { border-color: rgba(169, 101, 71, 0.22); background: var(--accent-soft); }
+.cover-todos.has-overdue .cover-todos-head strong { color: var(--accent-deep); }
+.cover-todos-meta em { color: var(--red); font-style: normal; font-weight: 650; }
 .cover-todo-row.is-overdue .cover-todo-index { background: var(--red); color: var(--surface); }
-.cover-todo-row.is-overdue .cover-todo-main strong { color: var(--red); }
-.cover-todo-overdue { color: var(--red); font-size: 9px; font-weight: 650; white-space: nowrap; }
+.cover-todo-row.is-overdue .cover-todo-main strong { color: var(--ink); }
+.cover-todo-overdue { color: var(--red); font-size: 9px; font-weight: 600; white-space: nowrap; }
 
 /* 封面统计快捷入口 */
 .cover-stat { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s, transform 0.15s; }

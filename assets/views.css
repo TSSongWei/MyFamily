@@ -2552,3 +2552,9 @@
 /* 历史记录：内容不可压缩，超出时可滚动 */
 .cover-card-history .measure-timeline { flex: 0 0 auto; }
 .cover-card-history .measure-timeline .measure-row { flex: none; }
+
+/* 统计卡内容居中 */
+.cover-stat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+.cover-stat-mini strong { line-height: 1.1; }
+.cover-stat-growth { align-items: center; justify-content: center; text-align: center; }
+.cover-growth-label { justify-content: center; }

@@ -2234,6 +2234,24 @@
       '</button>';
     }).reverse().join('');
 
+    const historyMeasures = measures.length > 1 ? measures.slice(0, -1) : [];
+    const historyRows = historyMeasures.map(function (rec, index) {
+      const prevHeight = historyMeasures.slice(0, index).reverse().find(function (p) { return p.height != null; }) || null;
+      const prevWeight = historyMeasures.slice(0, index).reverse().find(function (p) { return p.weight != null; }) || null;
+      const dh = prevHeight && rec.height != null ? rec.height - prevHeight.height : null;
+      const dw = prevWeight && rec.weight != null ? rec.weight - prevWeight.weight : null;
+      return '<button class="measure-row" type="button"' +
+        (cloudReady ? ' data-action="edit-measure" data-id="' + esc(rec.id) + '"' : '') + '>' +
+        '<span class="measure-date"><strong>' + esc(formatShort(rec.recordedOn)) + '</strong><small>' + esc(formatDate(rec.recordedOn)) + '</small></span>' +
+        '<span class="measure-values">' +
+          (rec.height != null ? '<span class="measure-value"><strong>' + num(rec.height) + '</strong><small>cm</small>' + deltaTag(dh, 'cm') + '</span>' : '') +
+          (rec.weight != null ? '<span class="measure-value"><strong>' + num(rec.weight) + '</strong><small>kg</small>' + deltaTag(dw, 'kg') + '</span>' : '') +
+          (rec.note ? '<span class="measure-note">' + esc(rec.note) + '</span>' : '') +
+        '</span>' +
+        '<span class="measure-chevron">' + icon('chevron-right', 13) + '</span>' +
+      '</button>';
+    }).reverse().join('');
+
     const measureSection = '<section class="growth-measure">' +
       '<div class="section-head">' +
         '<div class="section-title-wrap"><div class="section-eyebrow">MEASUREMENTS</div><h2 class="section-title">身高体重 <span class="section-count">' + measures.length + ' 次</span></h2></div>' +
@@ -2396,9 +2414,9 @@
         (cloudReady ? '<button class="btn btn-primary btn-sm" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">' + icon('plus', 12) + '记录一次</button>' : '') +
       '</div>' +
       '<div class="cover-card-body">' +
-        (measures.length
-          ? '<div class="measure-timeline">' + measureRows + '</div>'
-          : '<div class="measure-empty">还没有身高体重记录。</div>') +
+        (historyMeasures.length
+          ? '<div class="measure-timeline">' + historyRows + '</div>'
+          : '<div class="measure-empty">暂无更早的测量记录。</div>') +
       '</div>' +
     '</div>';
     const coverContent = '<div class="growth-cover-content">' + coverTodos + trendCard + historyCard + '</div>';
@@ -2413,9 +2431,11 @@
         '</div>' +
       '</div>' +
       '<div class="growth-cover-stats">' +
-        miniStats.map(function (item) {
-          return '<button class="cover-stat cover-stat-mini" type="button" data-action="scroll-to" data-target="' + esc(item.target) + '"><strong>' + esc(String(item.value)) + '</strong><span>' + esc(item.label) + '</span></button>';
-        }).join('') +
+        '<div class="cover-stat-minis">' +
+          miniStats.map(function (item) {
+            return '<button class="cover-stat cover-stat-mini" type="button" data-action="scroll-to" data-target="' + esc(item.target) + '"><strong>' + esc(String(item.value)) + '</strong><span>' + esc(item.label) + '</span></button>';
+          }).join('') +
+        '</div>' +
         '<button class="cover-stat cover-stat-growth" type="button" data-action="scroll-to" data-target=".cover-card-trend">' +
           '<span class="cover-growth-label">' + icon('sprout', 12) + ' 当前生长</span>' +
           '<strong>' + heightDisplay + '<em>·</em>' + weightDisplay + '</strong>' +

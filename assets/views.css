@@ -2558,3 +2558,10 @@
 .cover-stat-mini strong { line-height: 1.1; }
 .cover-stat-growth { align-items: center; justify-content: center; text-align: center; }
 .cover-growth-label { justify-content: center; }
+
+/* 统计行与下方三列对齐：当前生长卡对齐历史记录卡 */
+.growth-cover-stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 8px; }
+.cover-stat-minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+@media (max-width: 900px) {
+  .growth-cover-stats { grid-template-columns: 1fr; }
+}

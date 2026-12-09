@@ -2399,3 +2399,18 @@
 .growth-cover-todos-col .cover-todos-more { margin-top: 10px; }
 .cover-todo-list::-webkit-scrollbar { width: 4px; }
 .cover-todo-list::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
+
+/* 封面三块固定高度，内部滚动 */
+.growth-cover-grid { align-items: stretch; }
+.growth-cover-todos-col .cover-todos { display: flex; flex-direction: column; height: 260px; }
+.growth-cover-todos-col .cover-todo-list { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
+.growth-cover-todos-col .cover-todos-more { flex: none; margin-top: 10px; }
+.cover-panel { box-sizing: border-box; height: 260px; overflow-y: auto; }
+.cover-todo-list::-webkit-scrollbar,
+.cover-panel::-webkit-scrollbar { width: 5px; }
+.cover-todo-list::-webkit-scrollbar-thumb,
+.cover-panel::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
+@media (max-width: 900px) {
+  .growth-cover-todos-col .cover-todos { height: 220px; }
+  .cover-panel { height: 220px; }
+}

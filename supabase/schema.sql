@@ -143,6 +143,9 @@ alter table public.family_members
 -- 小家庭成员（家人）与亲人：亲人只参与生日提醒，不参与资料归属和推送绑定。
 alter table public.family_members
   add column if not exists in_household boolean not null default true;
+alter table public.family_members
+  add column if not exists blood_type text
+  check (blood_type is null or blood_type in ('A', 'B', 'AB', 'O', 'unknown'));
 
 -- ---------- Member birthday reminders ----------
 
@@ -250,6 +253,47 @@ create table if not exists public.growth_moments (
 
 create index if not exists growth_moments_member_idx
   on public.growth_moments (family_id, member_id, occurred_on desc);
+
+-- ---------- Medical records（就诊与病例） ----------
+create table if not exists public.medical_records (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  member_id uuid not null references public.family_members (id) on delete cascade,
+  visited_on date not null,
+  title text not null check (char_length(title) between 1 and 160),
+  hospital text not null default '',
+  doctor text not null default '',
+  notes text not null default '' check (char_length(notes) <= 2000),
+  created_by uuid not null default auth.uid() references auth.users (id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists medical_records_member_idx
+  on public.medical_records (family_id, member_id, visited_on desc);
+
+create table if not exists public.growth_moment_likes (
+  moment_id uuid not null references public.growth_moments (id) on delete cascade,
+  family_id uuid not null references public.families (id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (moment_id, user_id)
+);
+
+create index if not exists growth_moment_likes_family_idx
+  on public.growth_moment_likes (family_id);
+
+create table if not exists public.growth_moment_comments (
+  id uuid primary key default gen_random_uuid(),
+  moment_id uuid not null references public.growth_moments (id) on delete cascade,
+  family_id uuid not null references public.families (id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  content text not null check (char_length(content) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists growth_moment_comments_moment_idx
+  on public.growth_moment_comments (moment_id, created_at);
 
 -- ---------- Child health（疫苗接种 & 儿保体检） ----------
 
@@ -590,6 +634,11 @@ for each row execute function public.touch_updated_at();
 drop trigger if exists growth_moments_touch_updated_at on public.growth_moments;
 create trigger growth_moments_touch_updated_at
 before update on public.growth_moments
+for each row execute function public.touch_updated_at();
+
+drop trigger if exists medical_records_touch_updated_at on public.medical_records;
+create trigger medical_records_touch_updated_at
+before update on public.medical_records
 for each row execute function public.touch_updated_at();
 
 drop trigger if exists child_health_events_touch_updated_at on public.child_health_events;
@@ -1306,6 +1355,9 @@ alter table public.relatives enable row level security;
 alter table public.family_settings enable row level security;
 alter table public.growth_records enable row level security;
 alter table public.growth_moments enable row level security;
+alter table public.medical_records enable row level security;
+alter table public.growth_moment_likes enable row level security;
+alter table public.growth_moment_comments enable row level security;
 alter table public.child_health_events enable row level security;
 alter table public.child_health_dismissals enable row level security;
 alter table public.notes enable row level security;
@@ -1427,6 +1479,72 @@ create policy "family settings manage admins"
   on public.family_settings for all to authenticated
   using (public.is_family_admin(family_id))
   with check (public.is_family_admin(family_id));
+
+drop policy if exists "medical records read family" on public.medical_records;
+create policy "medical records read family"
+  on public.medical_records for select to authenticated
+  using (public.is_family_member(family_id));
+
+drop policy if exists "medical records insert contributors" on public.medical_records;
+create policy "medical records insert contributors"
+  on public.medical_records for insert to authenticated
+  with check (
+    public.is_family_contributor(family_id)
+    and created_by = auth.uid()
+  );
+
+drop policy if exists "medical records update owner or admin" on public.medical_records;
+create policy "medical records update owner or admin"
+  on public.medical_records for update to authenticated
+  using (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  )
+  with check (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  );
+
+drop policy if exists "medical records delete owner or admin" on public.medical_records;
+create policy "medical records delete owner or admin"
+  on public.medical_records for delete to authenticated
+  using (
+    public.is_family_member(family_id)
+    and (created_by = auth.uid() or public.is_family_admin(family_id))
+  );
+
+drop policy if exists "growth likes read family" on public.growth_moment_likes;
+create policy "growth likes read family"
+  on public.growth_moment_likes for select to authenticated
+  using (public.is_family_member(family_id));
+
+drop policy if exists "growth likes insert self" on public.growth_moment_likes;
+create policy "growth likes insert self"
+  on public.growth_moment_likes for insert to authenticated
+  with check (public.is_family_member(family_id) and user_id = auth.uid());
+
+drop policy if exists "growth likes delete self" on public.growth_moment_likes;
+create policy "growth likes delete self"
+  on public.growth_moment_likes for delete to authenticated
+  using (public.is_family_member(family_id) and user_id = auth.uid());
+
+drop policy if exists "growth comments read family" on public.growth_moment_comments;
+create policy "growth comments read family"
+  on public.growth_moment_comments for select to authenticated
+  using (public.is_family_member(family_id));
+
+drop policy if exists "growth comments insert self" on public.growth_moment_comments;
+create policy "growth comments insert self"
+  on public.growth_moment_comments for insert to authenticated
+  with check (public.is_family_member(family_id) and user_id = auth.uid());
+
+drop policy if exists "growth comments delete owner or admin" on public.growth_moment_comments;
+create policy "growth comments delete owner or admin"
+  on public.growth_moment_comments for delete to authenticated
+  using (
+    public.is_family_member(family_id)
+    and (user_id = auth.uid() or public.is_family_admin(family_id))
+  );
 
 drop policy if exists "growth moments read family" on public.growth_moments;
 create policy "growth moments read family"

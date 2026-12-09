@@ -15,6 +15,9 @@
   let healthEvents = DATA.healthEvents || [];
   let healthDismissals = DATA.healthDismissals || [];
   let growthMoments = DATA.growthMoments || [];
+  let growthLikes = DATA.growthLikes || [];
+  let growthComments = DATA.growthComments || [];
+  let medicalRecords = DATA.medicalRecords || [];
   let birthdayRecipients = DATA.birthdayRecipients || [];
   let relatives = DATA.relatives || [];
   const devices = DATA.devices || [];
@@ -84,6 +87,9 @@
     healthChoiceBusy: false,
     growthLimits: { moments: 8, photos: 18, measures: 8 },
     growthBusy: false,
+    growthCommentFor: null,
+    medicalEdit: null,
+    medicalBusy: false,
     growthMomentOwner: null,
     growthMomentCategory: null,
     accountBusy: false,
@@ -1212,6 +1218,15 @@
     '</li>';
   }
 
+  function medicalRowHTML(record) {
+    const meta = [record.hospital, record.doctor].filter(Boolean).join(' · ');
+    return '<button class="health-archive-row" type="button" data-action="medical-edit" data-id="' + esc(record.id) + '">' +
+      '<span class="health-archive-date">' + esc(formatDate(record.visitedOn)) + '</span>' +
+      '<span class="health-archive-main"><strong>' + esc(record.title) + '</strong>' + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</span>' +
+      '<span class="health-archive-kind">病例</span>' +
+    '</button>';
+  }
+
   function archiveRowHTML(record) {
     const label = record.title + (record.dose ? ' 第 ' + record.dose + ' 剂' : '');
     return '<button class="health-archive-row" type="button" data-action="health-edit" data-id="' + esc(record.id) + '">' +
@@ -1295,9 +1310,26 @@
           '</div>' +
         '</details>'
       : '';
+    const medicalForMember = medicalRecords
+      .filter(function (r) { return r.memberId === child.memberId; })
+      .sort(function (a, b) { return String(b.visitedOn).localeCompare(String(a.visitedOn)); });
+    const medicalSection = '<section class="health-archive medical-records">' +
+      '<div class="health-archive-head"><span>就诊与病例</span>' +
+        (cloudReady ? '<button class="btn btn-ghost btn-sm" type="button" data-action="medical-add" data-owner="' + esc(child.memberId) + '">' + icon('plus', 12) + '记录一次</button>' : '') +
+      '</div>' +
+      '<div class="health-archive-list medical-list">' +
+        (medicalForMember.length ? medicalForMember.map(medicalRowHTML).join('') : '<div class="health-archive-empty">还没有就诊记录。</div>') +
+      '</div>' +
+    '</section>';
 
+    const urgentCheckup = nextCheck && !nextCheck.record && daysUntil(nextCheck.dueOn) <= 0;
     return '<section class="growth-health">' +
-      head +
+      '<details class="growth-health-details" open>' +
+      '<summary class="growth-health-summary">' +
+        '<div class="growth-health-summary-main">' + head + '</div>' +
+        '<span class="growth-health-toggle">' + icon('chevron-down', 14) + '</span>' +
+      '</summary>' +
+      '<div class="growth-health-body">' +
       '<div class="health-highlights">' +
         healthHighlight('下一针 · 免疫规划', shotTitle, shotSub, nextShot && daysUntil(nextShot.dueOn) <= 0) +
         healthHighlight('建议接种 · 自费', optionalTitle, optionalSub, nextOptional && daysUntil(nextOptional.dueOn) <= 0) +
@@ -1324,7 +1356,10 @@
         '<div class="health-archive-list">' + archiveHTML + '</div>' +
       '</section>' +
       dismissedSection +
+      medicalSection +
       '<p class="health-disclaimer">' + icon('info', 11) + ' 按国家免疫规划（2025 版）和广东省 0–6 岁儿童健康管理时间推算，仅作家庭提醒；补种时间请以接种门诊和儿保医生的安排为准。</p>' +
+      '</div>' +
+      '</details>' +
     '</section>';
   }
 
@@ -1900,29 +1935,47 @@
         .map(function (entry) {
           const date = entry[0];
           const items = entry[1];
-          const linked = [];
-          items.forEach(function (moment) {
-            (moment.assetIds || []).forEach(function (id) {
-              const asset = assets.find((a) => a.id === id);
-              if (asset) linked.push(asset);
-            });
+          const posts = items.map(function (moment) {
+            const linked = (moment.assetIds || [])
+              .map((id) => assets.find((a) => a.id === id))
+              .filter(Boolean);
+            const myId = DATA.currentUser && DATA.currentUser.userId;
+            const likes = growthLikes.filter(function (like) { return like.momentId === moment.id; });
+            const comments = growthComments
+              .filter(function (comment) { return comment.momentId === moment.id; })
+              .sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); })
+              .map(function (comment) {
+                const member = members.find(function (m) { return m.linkedUserId === comment.userId; });
+                return {
+                  id: comment.id,
+                  content: comment.content,
+                  author: member || { name: '家人', initial: '家', color: '#36624F', soft: '#DCE9DF' }
+                };
+              });
+            return {
+              id: moment.id,
+              title: moment.title,
+              description: moment.description || '',
+              images: linked.filter((a) => a.thumb).map((a) => a.thumb).slice(0, 9),
+              media: linked.length,
+              assetId: linked[0] ? linked[0].id : null,
+              likeCount: likes.length,
+              likedByMe: !!myId && likes.some(function (like) { return like.userId === myId; }),
+              comments: comments
+            };
           });
-          const images = linked.filter((a) => a.thumb).map((a) => a.thumb).slice(0, 4);
+          const allImages = [];
+          posts.forEach(function (post) {
+            post.images.forEach(function (src) { if (allImages.length < 9) allImages.push(src); });
+          });
           return {
             id: 'day-' + date,
             date: date,
-            tag: items.length > 1 ? items.length + ' 个片刻' : '成长片刻',
-            title: items.length > 1 ? items[0].title + ' 等 ' + items.length + ' 个片刻' : items[0].title,
-            text: items.map(function (moment) {
-              return moment.description
-                ? moment.title + '：' + moment.description
-                : moment.title;
-            }).join('\n'),
-            images: images,
-            previewHint: linked.length && !images.length ? '附件预览不可用，可在资料库查看' : '',
-            media: linked.length,
-            assetId: linked[0] ? linked[0].id : null,
             dayCount: items.length,
+            posts: posts,
+            images: allImages,
+            media: posts.reduce(function (sum, post) { return sum + post.media; }, 0),
+            assetId: (posts.find(function (post) { return post.assetId; }) || {}).assetId || null,
             isMoment: true
           };
         });
@@ -2001,45 +2054,55 @@
 
     const limits = state.growthLimits || { moments: 8, photos: 18, measures: 8 };
     const momentSlice = child.milestones.slice(0, limits.moments);
-    const milestones = momentSlice.map((item) => {
-      const dateParts = String(item.date || '').split('-');
-      const month = dateParts[1] ? Number(dateParts[1]) + '月' : '';
-      const day = dateParts[2] || '';
-      const mobileDate = formatDate(item.date);
-      const hasImages = item.images && item.images.length;
-      const images = hasImages
-        ? item.images.map((src) => '<img src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()">').join('')
-        : '<span class="milestone-placeholder" style="--a:' + member.soft + ';--c:' + member.color + '">' + icon('image', 20) + (item.previewHint ? '<small>' + esc(item.previewHint) + '</small>' : '') + '</span>';
-      const foot = item.assetId
-        ? '<button class="text-link" type="button" data-action="open-asset" data-asset-id="' + esc(item.assetId) + '">查看资料 ' + icon('arrow-up-right', 12) + '</button>'
-        : (item.isMoment
-          ? '<span class="milestone-fixed">' + esc(item.dayCount > 1 ? item.dayCount + ' 个片刻' : '文字片刻') + '</span>'
-          : '<button class="text-link" type="button" data-action="demo-link" data-context="成长网盘相册">查看网盘相册 ' + icon('arrow-up-right', 12) + '</button>');
-      return '<article class="milestone">' +
-        '<div class="milestone-dot"></div>' +
-        '<div class="milestone-date"><strong>' + esc(month) + '</strong><small>' + esc(day) + ' · ' + esc(dateParts[0] || '') + '</small></div>' +
-        '<div class="milestone-card is-poster">' +
-          '<div class="milestone-images ' + (item.images && item.images.length === 1 ? 'one' : '') + '">' + images +
-            (item.media ? '<span class="image-count">' + icon('image', 10) + ' ' + item.media + ' 张 / 段</span>' : '') +
-          '</div>' +
-          '<div class="milestone-body">' +
-            '<div class="milestone-top"><span class="pill pill-accent">' + esc(item.tag) + '</span><span class="milestone-date-mobile">' + esc(mobileDate) + '</span></div>' +
-            '<h3 class="milestone-title">' + esc(item.title) + '</h3>' +
-            '<p class="milestone-text">' + esc(item.text) + '</p>' +
-            '<div class="milestone-foot">' + foot + '<span style="color:var(--faint);font-size:8px">' + esc(child.name) + ' · 成长片刻</span></div>' +
-          '</div>' +
-        '</div>' +
+    const milestones = momentSlice.map(function (day) {
+      const posts = (day.posts || []).map(function (post, index) {
+        const photos = post.images && post.images.length
+          ? '<div class="moment-photos count-' + Math.min(9, post.images.length) + '">' +
+              post.images.map(function (src) {
+                return '<img src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()">';
+              }).join('') +
+            '</div>'
+          : '';
+        const likes = '<button class="moment-action' + (post.likedByMe ? ' is-liked' : '') + '" type="button" data-action="growth-like" data-id="' + esc(post.id) + '">' + icon('heart', 14) + '<span>' + (post.likeCount || '赞') + '</span></button>';
+        const commentsBtn = '<button class="moment-action" type="button" data-action="growth-comment-open" data-id="' + esc(post.id) + '">' + icon('note', 14) + '<span>' + ((post.comments && post.comments.length) || '评论') + '</span></button>';
+        const commentList = post.comments && post.comments.length
+          ? '<div class="moment-comments">' + post.comments.map(function (comment) {
+              return '<div class="moment-comment">' +
+                '<span class="avatar avatar-sm" style="--a:' + comment.author.soft + ';--c:' + comment.author.color + '">' + esc(comment.author.initial) + '</span>' +
+                '<div><strong>' + esc(comment.author.name) + '</strong><p>' + esc(comment.content) + '</p></div>' +
+              '</div>';
+            }).join('') + '</div>'
+          : '';
+        const commentForm = state.growthCommentFor === post.id
+          ? '<div class="moment-comment-form"><input class="input" id="growthCommentInput" type="text" maxlength="500" placeholder="说点什么…" /><button class="btn btn-primary btn-sm" type="button" data-action="growth-comment-send" data-id="' + esc(post.id) + '">发送</button></div>'
+          : '';
+        return '<div class="moment-post' + (index > 0 ? ' is-continued' : '') + '">' +
+          (post.description ? '<p class="moment-text">' + esc(post.description) + '</p>' : '') +
+          photos +
+          (post.assetId
+            ? '<button class="text-link moment-origin" type="button" data-action="open-asset" data-asset-id="' + esc(post.assetId) + '">查看原图 ' + icon('arrow-up-right', 11) + '</button>'
+            : '') +
+          '<div class="moment-actions">' + likes + commentsBtn + '</div>' +
+          commentList + commentForm +
+        '</div>';
+      }).join('');
+      return '<article class="moment-day">' +
+        '<header class="moment-day-head">' +
+          '<span class="avatar avatar-md" style="--a:' + member.soft + ';--c:' + member.color + '">' + esc(member.initial) + '</span>' +
+          '<div><strong>' + esc(child.name) + '</strong><small>' + esc(formatDate(day.date)) + (day.dayCount > 1 ? ' · ' + day.dayCount + ' 条动态' : '') + '</small></div>' +
+        '</header>' +
+        '<div class="moment-day-body">' + posts + '</div>' +
       '</article>';
     }).join('');
 
     const timeline = child.milestones.length
-      ? milestones + (child.milestones.length > momentSlice.length
-        ? '<div class="timeline-more"><button class="btn btn-outline btn-sm" type="button" data-action="growth-more-moments">' + icon('chevron-down', 12) + ' 加载更早的片刻（还有 ' + (child.milestones.length - momentSlice.length) + ' 天）</button></div>'
+      ? '<div class="moment-feed">' + milestones + '</div>' + (child.milestones.length > momentSlice.length
+        ? '<div class="timeline-more"><button class="btn btn-outline btn-sm" type="button" data-action="growth-more-moments">' + icon('chevron-down', 12) + ' 加载更早的动态（还有 ' + (child.milestones.length - momentSlice.length) + ' 天）</button></div>'
         : '')
       : '<div class="milestone-empty">' +
-          '<strong>还没有成长片刻</strong>' +
-          '<p>点「记一个片刻」，写下日期、故事，也可以带照片或视频。</p>' +
-          (cloudReady ? '<button class="btn btn-primary" type="button" data-action="add-growth" data-owner="' + esc(child.memberId) + '">' + icon('plus', 15) + '记第一个片刻</button>' : '') +
+          '<strong>还没有成长动态</strong>' +
+          '<p>像发朋友圈一样，写下这一刻，配几张照片。</p>' +
+          (cloudReady ? '<button class="btn btn-primary" type="button" data-action="add-growth" data-owner="' + esc(child.memberId) + '">' + icon('plus', 15) + '发第一条动态</button>' : '') +
         '</div>';
 
     const videosHTML = sideVideos.map((asset) => {
@@ -2064,6 +2127,28 @@
         '</div>';
 
     const visiblePhotos = wallPhotos.slice(0, limits.photos);
+    const photoGroups = [];
+    const photoGroupMap = {};
+    visiblePhotos.forEach(function (photo, index) {
+      const key = String(photo.takenAt || '').slice(0, 7) || '未分类';
+      if (!photoGroupMap[key]) {
+        photoGroupMap[key] = { key: key, photos: [] };
+        photoGroups.push(photoGroupMap[key]);
+      }
+      photoGroupMap[key].photos.push({ photo: photo, index: index });
+    });
+    const monthLabel = function (key) {
+      if (!/^\d{4}-\d{2}$/.test(key)) return '照片';
+      const parts = key.split('-');
+      return parts[0] + ' 年 ' + Number(parts[1]) + ' 月';
+    };
+    const photoTile = function (photo, index) {
+      return '<figure class="photo-tile" data-action="growth-photo-open" data-photo-id="' + esc(photo.id) + '" data-index="' + index + '" tabindex="0" role="button" aria-label="查看 ' + esc(photo.name) + '">' +
+        '<img src="' + esc(photoSrc(photo)) + '" alt="' + esc(photo.name) + '" loading="lazy">' +
+        '<button class="photo-del" type="button" data-action="growth-photo-del" data-photo-id="' + esc(photo.id) + '" aria-label="删除这张">' + icon('close', 12) + '</button>' +
+        '<figcaption><span>' + esc(formatDate(String(photo.takenAt || '').slice(0, 10))) + (cloudReady && photo.localOnly ? ' · 本地' : '') + '</span></figcaption>' +
+      '</figure>';
+    };
     const photoWall = '<section class="photo-wall" aria-label="照片墙">' +
         '<div class="photo-wall-head">' +
           '<div class="photo-wall-title">' +
@@ -2080,13 +2165,14 @@
           '</div>' +
         '</div>' +
         (wallPhotos.length
-          ? '<div class="photo-grid">' + visiblePhotos.map((p, i) =>
-              '<figure class="photo-tile" data-action="growth-photo-open" data-photo-id="' + esc(p.id) + '" data-index="' + i + '" tabindex="0" role="button" aria-label="查看 ' + esc(p.name) + '">' +
-                '<img src="' + esc(photoSrc(p)) + '" alt="' + esc(p.name) + '" loading="lazy">' +
-                '<button class="photo-del" type="button" data-action="growth-photo-del" data-photo-id="' + esc(p.id) + '" aria-label="删除这张">' + icon('close', 12) + '</button>' +
-                '<figcaption><span>' + esc(formatDate(String(p.takenAt || '').slice(0, 10))) + (cloudReady && p.localOnly ? ' · 本地' : '') + '</span></figcaption>' +
-              '</figure>').join('') +
-              '<button class="photo-add-tile" type="button" data-action="growth-upload" data-owner="' + esc(child.memberId) + '">' + icon('plus', 20) + '<span>继续添加</span></button>' +
+          ? '<div class="photo-wall-body">' +
+              photoGroups.map(function (group) {
+                return '<div class="photo-month">' +
+                  '<div class="photo-month-head"><strong>' + esc(monthLabel(group.key)) + '</strong><small>' + group.photos.length + ' 张</small></div>' +
+                  '<div class="photo-grid">' + group.photos.map(function (entry) { return photoTile(entry.photo, entry.index); }).join('') + '</div>' +
+                '</div>';
+              }).join('') +
+              '<div class="photo-grid photo-add-grid"><button class="photo-add-tile" type="button" data-action="growth-upload" data-owner="' + esc(child.memberId) + '">' + icon('plus', 20) + '<span>继续添加</span></button></div>' +
             '</div>' +
             (wallPhotos.length > visiblePhotos.length
               ? '<div class="photo-more"><button class="btn btn-outline btn-sm" type="button" data-action="growth-more-photos">' + icon('chevron-down', 12) + ' 加载更多照片（还有 ' + (wallPhotos.length - visiblePhotos.length) + ' 张）</button></div>'
@@ -2105,6 +2191,9 @@
           (birth.constellation ? '<span class="growth-birth-chip">' + icon('star', 12) + ' ' + esc(birth.constellation) + '</span>' : '') +
           (birth.zodiac ? '<span class="growth-birth-chip">' + icon('sprout', 12) + ' 属' + esc(birth.zodiac) + '</span>' : '') +
           (birth.lunarText ? '<span class="growth-birth-chip">' + icon('clock', 12) + ' ' + esc(birth.lunarText) + '</span>' : '') +
+          (member.bloodType
+            ? '<span class="growth-birth-chip">' + icon('heart', 12) + ' 血型 ' + esc(member.bloodType === 'unknown' ? '未知' : member.bloodType) + '</span>'
+            : '') +
           (birth.nextDays !== null
             ? '<span class="growth-birth-chip is-accent">' + icon('heart', 12) + ' 下次生日 ' + (birth.nextDays === 0 ? '今天' : birth.nextDays + ' 天') + '</span>'
             : '') +
@@ -2189,6 +2278,7 @@
         '</div>' +
       '</div>' +
       '<div class="child-switch" aria-label="选择孩子">' + childChips + '</div>' +
+      healthSection +
       '<section class="growth-hero">' +
         '<div class="growth-hero-copy">' +
           '<div class="growth-kicker">' + icon('sprout', 13) + ' LITTLE MOMENTS, BIG YEARS</div>' +
@@ -2214,7 +2304,6 @@
         heroMedia +
       '</section>' +
       photoWall +
-      healthSection +
       '<div class="growth-layout">' +
         '<div class="growth-main">' +
           '<div class="timeline-head"><div><h2>成长里程碑</h2><p>按时间倒序 · 来自孩子名下的照片、视频与教育成长资料</p></div>' + timelineMore + '</div>' +
@@ -2285,7 +2374,7 @@
           '</span>' +
         '</div>' +
         '<div class="member-name">' + esc(m.name) + '</div>' +
-        '<div class="member-relation">' + esc(m.relation) + (m.birthday ? ' · ' + esc(memberBirthdayText(m)) : '') + '</div>' +
+        '<div class="member-relation">' + esc(m.relation) + (m.birthday ? ' · ' + esc(memberBirthdayText(m)) : '') + (m.bloodType ? ' · 血型 ' + esc(m.bloodType === 'unknown' ? '未知' : m.bloodType) : '') + '</div>' +
         birthMeta +
         (m.inHousehold === false
           ? '<div class="member-relative-note">' + icon('bell', 11) + ' 仅用于生日提醒</div>'
@@ -2529,29 +2618,73 @@
     state.growthBusy = false;
     setLayer(
       '<div class="modal-backdrop" data-action="backdrop-close">' +
-        '<section class="modal growth-moment-modal" role="dialog" aria-modal="true" aria-label="记一个片刻">' +
+        '<section class="modal growth-moment-modal" role="dialog" aria-modal="true" aria-label="发一条成长动态">' +
           '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
           '<header class="modal-head">' +
             '<div class="modal-head-kicker">GROWTH MOMENT · ' + esc(member.name) + '</div>' +
-            '<h2 class="modal-title">记一个片刻</h2>' +
-            '<p class="modal-sub">日期、标题和故事就够了；照片或视频可多选。</p>' +
+            '<h2 class="modal-title">发一条成长动态</h2>' +
+            '<p class="modal-sub">像发朋友圈一样，写下这一刻；照片或视频可以多选。</p>' +
           '</header>' +
-          '<div class="modal-body"><div class="form-grid">' +
-            '<label class="field"><span>日期</span><input class="input" type="date" id="growthMomentDate" value="' + esc(todayISO()) + '" /></label>' +
-            '<label class="field"><span>标题</span><input class="input" id="growthMomentTitle" type="text" maxlength="160" placeholder="例如：第一次自己走路" /></label>' +
-            '<label class="field field-span-2"><span>故事</span><textarea class="textarea" id="growthMomentDesc" rows="4" maxlength="2000" placeholder="发生了什么？写给未来的你们。"></textarea></label>' +
-            '<label class="field field-span-2"><span>照片 / 视频（可选，可多选）</span><input class="input" type="file" id="growthMomentFiles" accept="image/*,video/*" multiple /></label>' +
-          '</div>' +
-          '<p class="field-hint">上传后会存进家庭私有空间，同时出现在照片墙；不选文件也可以只记文字。</p>' +
+          '<div class="modal-body">' +
+            '<label class="field growth-compose-text"><textarea class="textarea" id="growthMomentDesc" rows="5" maxlength="2000" placeholder="这一刻，发生了什么？"></textarea></label>' +
+            '<div class="growth-compose-row">' +
+              '<label class="growth-compose-files" for="growthMomentFiles">' + icon('image', 16) + '照片 / 视频' +
+                '<input type="file" id="growthMomentFiles" accept="image/*,video/*" multiple hidden />' +
+              '</label>' +
+              '<label class="growth-compose-date"><span>日期</span><input class="input" type="date" id="growthMomentDate" value="' + esc(todayISO()) + '" /></label>' +
+            '</div>' +
+            '<p class="field-hint">不选照片也可以只发文字；上传后会存进家庭私有空间，同时出现在照片墙。</p>' +
           '</div>' +
           '<footer class="modal-foot">' +
             '<button class="btn btn-ghost" type="button" data-action="close-layer">取消</button>' +
-            '<button class="btn btn-primary" type="button" data-action="growth-moment-save">保存片刻</button>' +
+            '<button class="btn btn-primary" type="button" data-action="growth-moment-save">发表</button>' +
           '</footer>' +
         '</section>' +
       '</div>',
       true,
-      '#growthMomentTitle'
+      '#growthMomentDesc'
+    );
+  }
+
+  function openMedicalEditor(recordId, memberId) {
+    if (!(window.FVCloud && window.FVCloud.isReady())) {
+      showToast('登录后才能记录就诊', 'warn');
+      return;
+    }
+    const record = recordId
+      ? medicalRecords.find(function (r) { return r.id === recordId; })
+      : null;
+    if (recordId && !record) return;
+    const ownerId = record ? record.memberId : (memberId || state.growthChild);
+    const member = members.find(function (m) { return m.id === ownerId; });
+    if (!member) { showToast('请先选择孩子成员', 'warn'); return; }
+    state.medicalEdit = { id: record ? record.id : null, memberId: ownerId };
+    state.medicalBusy = false;
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal" role="dialog" aria-modal="true" aria-label="' + (record ? '编辑就诊记录' : '记录一次就诊') + '">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">MEDICAL · ' + esc(member.name) + '</div>' +
+            '<h2 class="modal-title">' + (record ? '编辑就诊记录' : '记录一次就诊') + '</h2>' +
+            '<p class="modal-sub">记下时间、医院和诊断，之后找起来更方便。</p>' +
+          '</header>' +
+          '<div class="modal-body"><div class="form-grid">' +
+            '<label class="field"><span>就诊日期</span><input class="input" type="date" id="medicalDate" value="' + esc(record ? record.visitedOn : todayISO()) + '" /></label>' +
+            '<label class="field"><span>诊断 / 症状</span><input class="input" id="medicalTitle" type="text" maxlength="160" value="' + esc(record ? record.title : '') + '" placeholder="例如：发热、咳嗽" /></label>' +
+            '<label class="field"><span>医院</span><input class="input" id="medicalHospital" type="text" maxlength="120" value="' + esc(record ? record.hospital : '') + '" placeholder="例如：南沙区妇幼保健院" /></label>' +
+            '<label class="field"><span>医生</span><input class="input" id="medicalDoctor" type="text" maxlength="60" value="' + esc(record ? record.doctor : '') + '" placeholder="可选" /></label>' +
+            '<label class="field field-span-2"><span>备注</span><textarea class="textarea" id="medicalNotes" rows="4" maxlength="2000" placeholder="用药、检查结果、复诊时间…">' + esc(record ? record.notes : '') + '</textarea></label>' +
+          '</div></div>' +
+          '<footer class="modal-foot">' +
+            (record ? '<button class="btn btn-ghost member-delete" type="button" data-action="medical-delete">删除</button>' : '') +
+            '<button class="btn btn-ghost" type="button" data-action="close-layer">取消</button>' +
+            '<button class="btn btn-primary" type="button" data-action="medical-save">保存</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true,
+      '#medicalTitle'
     );
   }
 
@@ -2718,6 +2851,11 @@
     const relationOptions = relations.map((r) =>
       '<option value="' + r + '"' + (member && member.relation === r ? ' selected' : '') + '>' + r + '</option>'
     ).join('');
+    const bloodValue = member ? (member.bloodType || '') : '';
+    const bloodOptions = [['', '未设置'], ['A', 'A 型'], ['B', 'B 型'], ['AB', 'AB 型'], ['O', 'O 型'], ['unknown', '未知']]
+      .map(function (item) {
+        return '<option value="' + item[0] + '"' + (bloodValue === item[0] ? ' selected' : '') + '>' + item[1] + '</option>';
+      }).join('');
 
     const edit = state.memberEdit;
     const calendar = edit.calendar || 'gregorian';
@@ -2757,6 +2895,7 @@
             '<div class="field field-span-2"><label for="memberName">姓名 <em>*</em></label><input class="input" id="memberName" name="name" type="text" maxlength="40" required value="' + esc(member ? member.name : '') + '" placeholder="例如：家人姓名" autocomplete="off" /></div>' +
             '<div class="field"><label for="memberRelation">关系</label><select class="select-input" id="memberRelation" name="relation">' + relationOptions + '</select></div>' +
             '<div class="field"><label for="memberInitial">头像字</label><input class="input" id="memberInitial" name="initial" type="text" maxlength="2" value="' + esc(member ? member.initial : '') + '" placeholder="留空取姓名首字" autocomplete="off" /></div>' +
+            '<div class="field"><label for="memberBloodType">血型</label><select class="select-input" id="memberBloodType" name="bloodType">' + bloodOptions + '</select></div>' +
             '<div class="field field-span-2"><label>生日</label>' +
               '<div class="birthday-calendar-seg" role="tablist" aria-label="生日历法">' +
                 '<button type="button" data-action="birthday-calendar" data-calendar="gregorian" role="tab" aria-selected="' + (calendar === 'gregorian') + '" class="' + (calendar === 'gregorian' ? 'is-active' : '') + '">公历</button>' +
@@ -2884,6 +3023,7 @@
       calendar: calendar,
       isLeap: isLeap,
       initial: String(fd.get('initial') || '').trim() || name.slice(0, 1),
+      bloodType: String(fd.get('bloodType') || '') || null,
       color: edit.color || MEMBER_COLORS[0].color,
       soft: edit.soft || MEMBER_COLORS[0].soft,
       isChild: fd.get('isChild') === 'on',
@@ -6919,9 +7059,39 @@
         case 'growth-child':
           state.growthChild = actionEl.dataset.child;
           state.growthLimits = { moments: 8, photos: 18, measures: 8 };
+          state.growthCommentFor = null;
           render();
           window.scrollTo({ top: 0, behavior: 'auto' });
           return;
+        case 'growth-like':
+          event.preventDefault();
+          window.FVCloud.toggleGrowthLike(actionEl.dataset.id).catch(function (err) {
+            console.error('[家序] 点赞失败：', err);
+            showToast(cloudError(err), 'error');
+          });
+          return;
+        case 'growth-comment-open':
+          event.preventDefault();
+          state.growthCommentFor = state.growthCommentFor === actionEl.dataset.id ? null : actionEl.dataset.id;
+          render();
+          window.setTimeout(function () {
+            const input = $('#growthCommentInput');
+            if (input) input.focus();
+          }, 60);
+          return;
+        case 'growth-comment-send': {
+          event.preventDefault();
+          const input = $('#growthCommentInput');
+          const content = input ? input.value.trim() : '';
+          if (!content) { if (input) input.focus(); return; }
+          window.FVCloud.addGrowthComment(actionEl.dataset.id, content).then(function () {
+            state.growthCommentFor = null;
+          }).catch(function (err) {
+            console.error('[家序] 评论失败：', err);
+            showToast(cloudError(err), 'error');
+          });
+          return;
+        }
         case 'growth-more-moments':
           state.growthLimits.moments = Math.max(8, Number(state.growthLimits.moments) || 8) + 8;
           render();
@@ -7135,6 +7305,57 @@
           });
           return;
         }
+        case 'medical-add':
+          event.preventDefault();
+          openMedicalEditor(null, actionEl.dataset.owner);
+          return;
+        case 'medical-edit':
+          event.preventDefault();
+          openMedicalEditor(actionEl.dataset.id);
+          return;
+        case 'medical-save': {
+          event.preventDefault();
+          if (state.medicalBusy || !state.medicalEdit) return;
+          const dateEl = $('#medicalDate', overlayRoot);
+          const titleEl = $('#medicalTitle', overlayRoot);
+          const hospitalEl = $('#medicalHospital', overlayRoot);
+          const doctorEl = $('#medicalDoctor', overlayRoot);
+          const notesEl = $('#medicalNotes', overlayRoot);
+          const title = titleEl ? titleEl.value.trim() : '';
+          if (!title) { showToast('请填写诊断或症状', 'warn'); if (titleEl) titleEl.focus(); return; }
+          state.medicalBusy = true;
+          window.FVCloud.saveMedicalRecord({
+            id: state.medicalEdit.id,
+            memberId: state.medicalEdit.memberId,
+            visitedOn: dateEl ? dateEl.value : todayISO(),
+            title: title,
+            hospital: hospitalEl ? hospitalEl.value : '',
+            doctor: doctorEl ? doctorEl.value : '',
+            notes: notesEl ? notesEl.value : ''
+          }).then(function () {
+            showToast('就诊记录已保存', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 保存就诊记录失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.medicalBusy = false;
+          });
+          return;
+        }
+        case 'medical-delete': {
+          event.preventDefault();
+          if (!state.medicalEdit || !state.medicalEdit.id) return;
+          if (!window.confirm('删除这条就诊记录？')) return;
+          window.FVCloud.deleteMedicalRecord(state.medicalEdit.id).then(function () {
+            showToast('就诊记录已删除', 'success');
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 删除就诊记录失败：', err);
+            showToast(cloudError(err), 'error');
+          });
+          return;
+        }
         case 'health-record': {
           event.preventDefault();
           openHealthEditor({
@@ -7198,24 +7419,29 @@
           event.preventDefault();
           if (state.growthBusy || !state.growthMomentOwner) return;
           const dateEl = $('#growthMomentDate', overlayRoot);
-          const titleEl = $('#growthMomentTitle', overlayRoot);
           const descEl = $('#growthMomentDesc', overlayRoot);
           const filesEl = $('#growthMomentFiles', overlayRoot);
-          const title = titleEl ? titleEl.value.trim() : '';
-          if (!title) { showToast('给这个片刻取个标题吧', 'warn'); if (titleEl) titleEl.focus(); return; }
+          const description = descEl ? descEl.value.trim() : '';
+          const files = filesEl && filesEl.files ? Array.from(filesEl.files) : [];
+          if (!description && !files.length) {
+            showToast('写点什么，或者选一张照片', 'warn');
+            if (descEl) descEl.focus();
+            return;
+          }
+          const title = (description.split('\n')[0] || '').trim().slice(0, 60) || '成长片刻';
           const occurredOn = dateEl ? dateEl.value : todayISO();
           state.growthBusy = true;
           const btn = $('[data-action="growth-moment-save"]', overlayRoot);
-          if (btn) { btn.disabled = true; btn.textContent = '正在保存…'; }
+          if (btn) { btn.disabled = true; btn.textContent = '正在发表…'; }
           window.FVCloud.saveGrowthMoment({
             memberId: state.growthMomentOwner,
             categoryId: state.growthMomentCategory,
             occurredOn: occurredOn,
             title: title,
-            description: descEl ? descEl.value : '',
-            files: filesEl && filesEl.files ? Array.from(filesEl.files) : []
+            description: description,
+            files: files
           }).then(function () {
-            showToast('片刻已记录', 'success');
+            showToast('已发表', 'success');
             closeLayer(false);
           }).catch(function (err) {
             console.error('[家序] 保存成长片刻失败：', err);
@@ -7986,6 +8212,9 @@
     if (patch.healthEvents) { healthEvents = patch.healthEvents; DATA.healthEvents = healthEvents; }
     if (patch.healthDismissals) { healthDismissals = patch.healthDismissals; DATA.healthDismissals = healthDismissals; }
     if (patch.growthMoments) { growthMoments = patch.growthMoments; DATA.growthMoments = growthMoments; }
+    if (patch.growthLikes) { growthLikes = patch.growthLikes; DATA.growthLikes = growthLikes; }
+    if (patch.growthComments) { growthComments = patch.growthComments; DATA.growthComments = growthComments; }
+    if (patch.medicalRecords) { medicalRecords = patch.medicalRecords; DATA.medicalRecords = medicalRecords; }
     if (patch.birthdayRecipients) { birthdayRecipients = patch.birthdayRecipients; DATA.birthdayRecipients = birthdayRecipients; }
     if (patch.relatives) { relatives = patch.relatives; DATA.relatives = relatives; }
     if (patch.familySettings) {

@@ -529,7 +529,10 @@
       client.from('relatives').select('*').eq('family_id', familyId).order('birthday'),
       client.from('family_settings').select('*').eq('family_id', familyId).maybeSingle(),
       client.from('child_health_dismissals').select('*').eq('family_id', familyId),
-      client.from('growth_moments').select('*').eq('family_id', familyId).order('occurred_on', { ascending: false })
+      client.from('growth_moments').select('*').eq('family_id', familyId).order('occurred_on', { ascending: false }),
+      client.from('growth_moment_likes').select('moment_id,user_id').eq('family_id', familyId),
+      client.from('growth_moment_comments').select('*').eq('family_id', familyId).order('created_at'),
+      client.from('medical_records').select('*').eq('family_id', familyId).order('visited_on', { ascending: false })
     ]);
     const memberRows = results[0].data || [];
     const categoryRows = results[1].data || [];
@@ -602,6 +605,27 @@
       throw results[12].error;
     }
 
+    let likeRows = [];
+    if (!results[13].error) {
+      likeRows = results[13].data || [];
+    } else if (!/does not exist|schema cache|Could not find the table/i.test(results[13].error.message || '')) {
+      throw results[13].error;
+    }
+
+    let commentRows = [];
+    if (!results[14].error) {
+      commentRows = results[14].data || [];
+    } else if (!/does not exist|schema cache|Could not find the table/i.test(results[14].error.message || '')) {
+      throw results[14].error;
+    }
+
+    let medicalRows = [];
+    if (!results[15].error) {
+      medicalRows = results[15].data || [];
+    } else if (!/does not exist|schema cache|Could not find the table/i.test(results[15].error.message || '')) {
+      throw results[15].error;
+    }
+
     const members = buildMembers(memberRows, accessRows, assetRows, reminderRows);
     const categories = categoryRows.map(function (row) {
       return {
@@ -638,6 +662,9 @@
       relatives: relativeRows.map(mapRelative),
       healthDismissals: dismissalRows.map(mapHealthDismissal),
       growthMoments: momentRows.map(mapGrowthMoment),
+      growthLikes: likeRows.map(function (row) { return { momentId: row.moment_id, userId: row.user_id }; }),
+      growthComments: commentRows.map(mapGrowthComment),
+      medicalRecords: medicalRows.map(mapMedicalRecord),
       familySettings: {
         memberAdd: !settingsRow || settingsRow.member_add !== false,
         privateLinks: !settingsRow || settingsRow.private_links !== false,
@@ -706,6 +733,7 @@
         storage: Math.round(((bytesByOwner[row.id] || 0) / 1048576) * 10) / 10,
         joined: String(row.created_at || '').slice(0, 10).replace(/-/g, '.'),
         isChild: !!row.is_child,
+        bloodType: row.blood_type || '',
         inHousehold: row.in_household !== false,
         sortOrder: Number(row.sort_order || 0),
         linkedUserId: row.linked_user_id
@@ -811,6 +839,30 @@
     const pad = function (n) { return String(n).padStart(2, '0'); };
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
       'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  function mapMedicalRecord(row) {
+    return {
+      id: row.id,
+      memberId: row.member_id,
+      visitedOn: String(row.visited_on || '').slice(0, 10),
+      title: row.title || '',
+      hospital: row.hospital || '',
+      doctor: row.doctor || '',
+      notes: row.notes || '',
+      createdBy: row.created_by,
+      createdAt: row.created_at
+    };
+  }
+
+  function mapGrowthComment(row) {
+    return {
+      id: row.id,
+      momentId: row.moment_id,
+      userId: row.user_id,
+      content: row.content || '',
+      createdAt: row.created_at
+    };
   }
 
   function mapGrowthMoment(row) {
@@ -952,6 +1004,80 @@
     if (result.error) throw result.error;
     await reloadContext();
     return result.data;
+  }
+
+  async function saveMedicalRecord(input) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const memberId = input && input.memberId;
+    const title = String((input && input.title) || '').trim().slice(0, 160);
+    if (!memberId) throw new Error('MEMBERSHIP_REQUIRED');
+    if (!title) throw new Error('TITLE_REQUIRED');
+    const row = {
+      family_id: ctx.familyId,
+      member_id: memberId,
+      visited_on: (input && input.visitedOn) || new Date().toISOString().slice(0, 10),
+      title: title,
+      hospital: String((input && input.hospital) || '').trim().slice(0, 120),
+      doctor: String((input && input.doctor) || '').trim().slice(0, 60),
+      notes: String((input && input.notes) || '').slice(0, 2000)
+    };
+    const result = input && input.id
+      ? await client.from('medical_records').update(row).eq('id', input.id).select().single()
+      : await client.from('medical_records').insert(row).select().single();
+    if (result.error) throw result.error;
+    await reloadContext();
+    return result.data;
+  }
+
+  async function deleteMedicalRecord(id) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    if (!id) throw new Error('RECORD_REQUIRED');
+    const result = await client.from('medical_records').delete().eq('id', id);
+    if (result.error) throw result.error;
+    await reloadContext();
+  }
+
+  async function toggleGrowthLike(momentId) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    if (!momentId) throw new Error('MOMENT_REQUIRED');
+    const existing = await client
+      .from('growth_moment_likes')
+      .select('moment_id')
+      .eq('moment_id', momentId)
+      .eq('user_id', ctx.user.id)
+      .maybeSingle();
+    if (existing.error) throw existing.error;
+    if (existing.data) {
+      const removed = await client
+        .from('growth_moment_likes')
+        .delete()
+        .eq('moment_id', momentId)
+        .eq('user_id', ctx.user.id);
+      if (removed.error) throw removed.error;
+    } else {
+      const inserted = await client.from('growth_moment_likes').insert({
+        moment_id: momentId,
+        family_id: ctx.familyId,
+        user_id: ctx.user.id
+      });
+      if (inserted.error) throw inserted.error;
+    }
+    await reloadContext();
+  }
+
+  async function addGrowthComment(momentId, content) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    if (!momentId) throw new Error('MOMENT_REQUIRED');
+    const text = String(content || '').trim().slice(0, 500);
+    if (!text) throw new Error('COMMENT_REQUIRED');
+    const inserted = await client.from('growth_moment_comments').insert({
+      moment_id: momentId,
+      family_id: ctx.familyId,
+      user_id: ctx.user.id,
+      content: text
+    });
+    if (inserted.error) throw inserted.error;
+    await reloadContext();
   }
 
   // 成长片刻：可带 0–N 个照片/视频，上传到私有 files bucket 并归入教育成长分类。
@@ -1203,6 +1329,9 @@
       relatives: context.relatives,
       healthDismissals: context.healthDismissals,
       growthMoments: context.growthMoments,
+      growthLikes: context.growthLikes,
+      growthComments: context.growthComments,
+      medicalRecords: context.medicalRecords,
       familySettings: context.familySettings,
       currentUser: context.currentUser,
       family: context.familyMeta,
@@ -1413,6 +1542,7 @@
       avatar_initial: String(input.initial || name.slice(0, 1)).slice(0, 2),
       avatar_color: input.color || '#36624F',
       avatar_soft: input.soft || '#DCE9DF',
+      blood_type: input.bloodType || null,
       is_child: !!input.isChild,
       sort_order: Number.isFinite(input.sortOrder) ? input.sortOrder : 100
     };
@@ -1892,6 +2022,10 @@
     saveGrowthRecord: saveGrowthRecord,
     deleteGrowthRecord: deleteGrowthRecord,
     saveGrowthMoment: saveGrowthMoment,
+    toggleGrowthLike: toggleGrowthLike,
+    addGrowthComment: addGrowthComment,
+    saveMedicalRecord: saveMedicalRecord,
+    deleteMedicalRecord: deleteMedicalRecord,
     saveHealthEvent: saveHealthEvent,
     dismissHealthItem: dismissHealthItem,
     restoreHealthItem: restoreHealthItem,

@@ -2114,3 +2114,90 @@
 }
 .milestone-fixed { color: var(--faint); font-size: 9px; }
 .timeline-more, .photo-more { display: flex; justify-content: center; margin-top: 14px; }
+
+/* ---------- 成长动态 · 朋友圈式 ---------- */
+.moment-feed { display: grid; gap: 14px; }
+.moment-day { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-card); overflow: hidden; }
+.moment-day-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 2px; }
+.moment-day-head > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.moment-day-head strong { font-size: 12.5px; font-weight: 650; }
+.moment-day-head small { color: var(--faint); font-size: 9px; }
+.moment-day-body { padding: 8px 16px 14px; }
+.moment-post { padding: 4px 0; }
+.moment-post.is-continued { margin-top: 4px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.moment-text { display: -webkit-box; overflow: hidden; white-space: pre-line; color: var(--ink-2); font-size: 12.5px; line-height: 1.8; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
+.moment-photos { display: grid; gap: 3px; margin-top: 9px; overflow: hidden; border-radius: 12px; }
+.moment-photos img { display: block; width: 100%; object-fit: cover; }
+.moment-photos.count-1 { grid-template-columns: 1fr; }
+.moment-photos.count-1 img { max-height: 440px; }
+.moment-photos.count-2 { grid-template-columns: 1fr 1fr; }
+.moment-photos.count-2 img { aspect-ratio: 1; }
+.moment-photos.count-3 { grid-template-columns: repeat(3, 1fr); }
+.moment-photos.count-3 img { aspect-ratio: 1; }
+.moment-photos.count-4 { grid-template-columns: 1fr 1fr; }
+.moment-photos.count-4 img { aspect-ratio: 1; }
+.moment-photos.count-5,
+.moment-photos.count-6,
+.moment-photos.count-7,
+.moment-photos.count-8,
+.moment-photos.count-9 { grid-template-columns: repeat(3, 1fr); }
+.moment-photos.count-5 img,
+.moment-photos.count-6 img,
+.moment-photos.count-7 img,
+.moment-photos.count-8 img,
+.moment-photos.count-9 img { aspect-ratio: 1; }
+.moment-origin { margin-top: 6px; font-size: 9px; }
+.moment-actions { display: flex; gap: 14px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.moment-action { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; }
+.moment-action:hover { color: var(--green); }
+.moment-action.is-liked { color: var(--accent-deep); }
+.moment-comments { display: grid; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); }
+.moment-comment { display: flex; gap: 8px; align-items: flex-start; }
+.moment-comment .avatar { width: 24px; height: 24px; font-size: 9px; }
+.moment-comment > div { min-width: 0; }
+.moment-comment strong { display: block; font-size: 9.5px; font-weight: 620; }
+.moment-comment p { margin-top: 1px; color: var(--ink-2); font-size: 10.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.moment-comment-form { display: flex; gap: 8px; margin-top: 10px; }
+.moment-comment-form .input { flex: 1; min-width: 0; }
+
+/* 发布框 */
+.growth-moment-modal { max-width: 560px; }
+.growth-compose-text .textarea { min-height: 120px; }
+.growth-compose-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.growth-compose-files { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 10px; color: var(--ink-2); font-size: 10.5px; cursor: pointer; }
+.growth-compose-files:hover { border-color: var(--green); color: var(--green); background: var(--green-pale); }
+.growth-compose-date { display: inline-flex; align-items: center; gap: 6px; color: var(--faint); font-size: 9px; }
+.growth-compose-date .input { width: 140px; }
+
+@media (max-width: 640px) {
+  .moment-day-head { padding: 12px 12px 2px; }
+  .moment-day-body { padding: 6px 12px 12px; }
+  .moment-text { font-size: 12px; }
+  .moment-photos.count-1 img { max-height: 320px; }
+  .growth-moment-modal { width: calc(100vw - 16px); max-height: 92vh; overflow: auto; }
+  .growth-compose-date { width: 100%; justify-content: space-between; }
+  .growth-compose-date .input { flex: 1; width: auto; }
+}
+
+/* ---------- 健康板块折叠 / 照片墙月份 ---------- */
+.growth-health-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; list-style: none; cursor: pointer; }
+.growth-health-summary::-webkit-details-marker { display: none; }
+.growth-health-summary-main { flex: 1; min-width: 0; }
+.growth-health-summary .section-head { margin-bottom: 0; }
+.growth-health-toggle { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface-soft); color: var(--muted); transition: transform 0.2s; }
+.growth-health-details[open] .growth-health-toggle { transform: rotate(180deg); }
+.growth-health-body { margin-top: 14px; }
+.photo-month { margin-top: 16px; }
+.photo-month:first-child { margin-top: 0; }
+.photo-month-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.photo-month-head strong { font-size: 12px; font-weight: 650; }
+.photo-month-head small { color: var(--faint); font-size: 9px; }
+.photo-add-grid { margin-top: 12px; }
+
+@media (max-width: 640px) {
+  .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .photo-tile { border-radius: 11px; }
+  .growth-health-summary { align-items: flex-start; }
+}
+
+.medical-list { max-height: 320px; overflow: auto; }

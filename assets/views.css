@@ -2453,3 +2453,23 @@
 .cover-panel .measure-value strong { font-size: 12.5px; }
 .cover-panel .measure-value small { font-size: 7.5px; }
 .cover-panel .measure-delta { font-size: 7px; }
+
+/* 封面间距收紧 */
+.growth-cover { padding: 14px 16px; }
+.growth-cover-top { gap: 12px; }
+.growth-cover-copy .growth-kicker { margin-bottom: 6px; }
+.growth-cover-copy .growth-intro { margin-top: 4px; }
+.growth-birth { margin-top: 6px; gap: 3px; }
+.growth-cover-stats { margin-top: 8px; gap: 5px; }
+.cover-stat { padding: 6px 9px; }
+.cover-stat span { margin-top: 0; }
+.growth-cover-grid { margin-top: 8px; gap: 8px; }
+.cover-panel { padding: 7px 9px; }
+.cover-panel-title { margin-bottom: 3px; }
+.cover-todos { padding: 7px 9px; }
+.cover-todo-list { margin-top: 4px; }
+.cover-todo-row { padding: 3px 4px; }
+.cover-todos-more { margin-top: 4px; }
+.growth-cover-actions { margin-top: 10px; padding-top: 8px; gap: 6px; }
+.cover-panel .measure-row { margin-bottom: 6px; }
+.cover-panel .measure-note { margin-top: 6px; }

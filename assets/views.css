@@ -2414,3 +2414,23 @@
   .growth-cover-todos-col .cover-todos { height: 220px; }
   .cover-panel { height: 220px; }
 }
+
+/* 三块面板整体缩小到约 3/5 */
+.growth-cover-todos-col .cover-todos,
+.cover-panel { height: 156px; }
+.cover-panel { padding: 8px 10px; }
+.growth-cover-todos-col .cover-todos { padding: 8px 10px; }
+.cover-panel-title { margin-bottom: 4px; font-size: 10px; }
+.cover-todos-head strong { font-size: 10.5px; }
+.cover-todos-head span { font-size: 8px; }
+.cover-todo-row { padding: 4px 5px; }
+.cover-todo-main strong { font-size: 9.5px; }
+.cover-todo-main small,
+.cover-todo-date,
+.cover-todo-overdue { font-size: 7.5px; }
+.cover-todo-index { width: 16px; height: 16px; font-size: 8px; }
+.cover-todos-more { margin-top: 6px; font-size: 8.5px; }
+@media (max-width: 900px) {
+  .growth-cover-todos-col .cover-todos,
+  .cover-panel { height: 132px; }
+}

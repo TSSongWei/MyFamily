@@ -13,6 +13,7 @@
   let notes = DATA.notes || [];
   let growthRecords = DATA.growthRecords || [];
   let healthEvents = DATA.healthEvents || [];
+  let healthDismissals = DATA.healthDismissals || [];
   let birthdayRecipients = DATA.birthdayRecipients || [];
   let relatives = DATA.relatives || [];
   const devices = DATA.devices || [];
@@ -77,6 +78,8 @@
     reminderBusy: false,
     reminders: { onlyFollowed: false },
     healthArchiveKind: 'vaccine',
+    healthChoice: null,
+    healthChoiceBusy: false,
     accountBusy: false,
     roleEdit: null,
     roleBusy: false,
@@ -1091,6 +1094,11 @@
     const birth = solarBirthDate(member);
     if (!birth) return null;
     const list = records || [];
+    const dismissed = new Set(
+      healthDismissals
+        .filter(function (d) { return d.memberId === member.id; })
+        .map(function (d) { return d.kind + ':' + d.title + '#' + (d.dose || 1); })
+    );
     const vaccineByKey = {};
     const checkupByTitle = {};
     list.forEach(function (r) {
@@ -1135,7 +1143,9 @@
     });
 
     const pendingShots = shots
-      .filter(function (s) { return !s.record; })
+      .filter(function (s) {
+        return !s.record && !dismissed.has('vaccine:' + s.title + '#' + (s.dose || 1));
+      })
       .sort(function (a, b) { return a.dueOn.localeCompare(b.dueOn); });
 
     const checkups = CHECKUP_PLAN.map(function (item) {
@@ -1149,7 +1159,9 @@
     });
 
     const pendingCheckups = checkups
-      .filter(function (c) { return !c.record; })
+      .filter(function (c) {
+        return !c.record && !dismissed.has('checkup:' + c.title + '#1');
+      })
       .sort(function (a, b) { return a.dueOn.localeCompare(b.dueOn); });
 
     return {
@@ -1175,7 +1187,7 @@
         (shot.note ? '<span class="health-item-note">' + esc(shot.note) + '</span>' : '') +
       '</span>' +
       '<span class="health-item-meta"><strong>' + esc(formatDate(shot.dueOn)) + '</strong><small>' + esc(shot.title === '流感疫苗' && diff < 0 ? '本季可接种' : healthRelative(shot.dueOn)) + '</small></span>' +
-      '<button class="health-check" type="button" data-action="health-record" data-kind="vaccine" data-title="' + esc(shot.title) + '" data-dose="' + (shot.dose || '') + '" data-owner="' + esc(memberId) + '" data-date="' + esc(shot.dueOn) + '">记录</button>' +
+      '<button class="health-check" type="button" data-action="health-choice" data-kind="vaccine" data-title="' + esc(shot.title) + '" data-dose="' + (shot.dose || '') + '" data-owner="' + esc(memberId) + '" data-date="' + esc(shot.dueOn) + '">选择</button>' +
     '</li>';
   }
 
@@ -1190,7 +1202,7 @@
       '<span class="health-item-meta"><strong>' + esc(formatDate(isRecord ? item.record.givenOn : item.dueOn)) + '</strong><small>' + (isRecord ? '已记录' : healthRelative(item.dueOn)) + '</small></span>' +
       (isRecord
         ? '<button class="health-check is-done" type="button" data-action="health-edit" data-id="' + esc(item.record.id) + '">查看</button>'
-        : '<button class="health-check" type="button" data-action="health-record" data-kind="checkup" data-title="' + esc(item.title) + '" data-owner="' + esc(memberId) + '" data-date="' + esc(item.dueOn) + '">' + (diff < 0 ? '补录' : '记录') + '</button>') +
+        : '<button class="health-check" type="button" data-action="health-choice" data-kind="checkup" data-title="' + esc(item.title) + '" data-owner="' + esc(memberId) + '" data-date="' + esc(item.dueOn) + '">选择</button>') +
     '</li>';
   }
 
@@ -1247,9 +1259,8 @@
     const checkTitle = nextCheck ? nextCheck.title : '暂无';
     const checkSub = nextCheck ? formatDate(nextCheck.record ? nextCheck.record.givenOn : nextCheck.dueOn) + ' · ' + (nextCheck.record ? '已记录' : healthRelative(nextCheck.dueOn)) : '';
 
-    const requiredPendingShots = plan.pendingShots.filter(function (s) { return !s.optional; });
-    const pendingShotsHTML = requiredPendingShots.length
-      ? requiredPendingShots.map(function (s) { return pendingShotHTML(s, child.memberId); }).join('')
+    const pendingShotsHTML = plan.pendingShots.length
+      ? plan.pendingShots.map(function (s) { return pendingShotHTML(s, child.memberId); }).join('')
       : '<li class="health-empty-row">免疫规划疫苗都按程序完成了。</li>';
     const checkupsHTML = plan.pendingCheckups.length
       ? plan.pendingCheckups.map(function (c) { return checkupRowHTML(c, child.memberId); }).join('')
@@ -1271,7 +1282,7 @@
       '</div>' +
       '<div class="health-grid">' +
         '<div class="health-panel">' +
-          '<div class="health-panel-head"><strong>待接种 <small>免疫规划</small></strong><span>' + requiredPendingShots.length + ' 项</span></div>' +
+          '<div class="health-panel-head"><strong>待接种</strong><span>' + plan.pendingShots.length + ' 项</span></div>' +
           '<ul class="health-list is-scroll">' + pendingShotsHTML + '</ul>' +
         '</div>' +
         '<div class="health-panel">' +
@@ -2429,6 +2440,38 @@
       '</div>',
       true,
       '#measureHeight'
+    );
+  }
+
+  function openHealthChoice(payload) {
+    if (!(window.FVCloud && window.FVCloud.isReady())) {
+      showToast('登录后才能记录', 'warn');
+      return;
+    }
+    const member = members.find(function (m) { return m.id === payload.memberId; });
+    const isCheckup = payload.kind === 'checkup';
+    const label = payload.title + (payload.dose ? ' · 第 ' + payload.dose + ' 剂' : '');
+    state.healthChoice = payload;
+    state.healthChoiceBusy = false;
+    setLayer(
+      '<div class="modal-backdrop" data-action="backdrop-close">' +
+        '<section class="modal health-choice-modal" role="dialog" aria-modal="true" aria-label="确认接种">' +
+          '<button class="icon-btn modal-close" type="button" data-action="close-layer" aria-label="关闭">' + icon('close', 17) + '</button>' +
+          '<header class="modal-head">' +
+            '<div class="modal-head-kicker">' + (isCheckup ? 'CHECKUP' : 'VACCINE') + ' · ' + esc(member ? member.name : '') + '</div>' +
+            '<h2 class="modal-title">' + (isCheckup ? '这次体检做了吗？' : '这一针接种了吗？') + '</h2>' +
+            '<p class="modal-sub">' + esc(label) + ' · 计划 ' + esc(formatDate(payload.date)) + '</p>' +
+          '</header>' +
+          '<div class="modal-body">' +
+            '<p class="field-hint">选「已' + (isCheckup ? '完成' : '接种') + '」会记录并进入下一次提醒；选「暂不」会从待接种移除，不再提醒。</p>' +
+          '</div>' +
+          '<footer class="modal-foot">' +
+            '<button class="btn btn-ghost" type="button" data-action="health-choice-no">暂不' + (isCheckup ? '体检' : '接种') + '</button>' +
+            '<button class="btn btn-primary" type="button" data-action="health-choice-yes">已' + (isCheckup ? '完成' : '接种') + '</button>' +
+          '</footer>' +
+        '</section>' +
+      '</div>',
+      true
     );
   }
 
@@ -6921,6 +6964,42 @@
           state.healthArchiveKind = actionEl.dataset.kind === 'checkup' ? 'checkup' : 'vaccine';
           render();
           return;
+        case 'health-choice':
+          event.preventDefault();
+          openHealthChoice({
+            memberId: actionEl.dataset.owner,
+            kind: actionEl.dataset.kind,
+            title: actionEl.dataset.title,
+            dose: actionEl.dataset.dose ? Number(actionEl.dataset.dose) : null,
+            date: actionEl.dataset.date
+          });
+          return;
+        case 'health-choice-yes': {
+          event.preventDefault();
+          if (!state.healthChoice) return;
+          const payload = state.healthChoice;
+          state.healthChoice = null;
+          closeLayer(false);
+          openHealthEditor(payload);
+          return;
+        }
+        case 'health-choice-no': {
+          event.preventDefault();
+          if (state.healthChoiceBusy || !state.healthChoice) return;
+          const payload = state.healthChoice;
+          state.healthChoiceBusy = true;
+          window.FVCloud.dismissHealthItem(payload).then(function () {
+            showToast('已从待接种移除', 'success');
+            state.healthChoice = null;
+            closeLayer(false);
+          }).catch(function (err) {
+            console.error('[家序] 移除待接种失败：', err);
+            showToast(cloudError(err), 'error');
+          }).finally(function () {
+            state.healthChoiceBusy = false;
+          });
+          return;
+        }
         case 'health-record': {
           event.preventDefault();
           openHealthEditor({
@@ -7737,6 +7816,7 @@
     if (patch.notes) { notes = patch.notes; DATA.notes = notes; }
     if (patch.growthRecords) { growthRecords = patch.growthRecords; DATA.growthRecords = growthRecords; }
     if (patch.healthEvents) { healthEvents = patch.healthEvents; DATA.healthEvents = healthEvents; }
+    if (patch.healthDismissals) { healthDismissals = patch.healthDismissals; DATA.healthDismissals = healthDismissals; }
     if (patch.birthdayRecipients) { birthdayRecipients = patch.birthdayRecipients; DATA.birthdayRecipients = birthdayRecipients; }
     if (patch.relatives) { relatives = patch.relatives; DATA.relatives = relatives; }
     if (patch.familySettings) {

@@ -255,6 +255,21 @@ create index if not exists child_health_events_member_idx
 create index if not exists child_health_events_kind_idx
   on public.child_health_events (member_id, kind, title);
 
+-- 待接种里选择「暂不接种」的项目：从列表移除，并跳过推送。
+create table if not exists public.child_health_dismissals (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references public.families (id) on delete cascade,
+  member_id uuid not null references public.family_members (id) on delete cascade,
+  kind text not null check (kind in ('vaccine', 'checkup')),
+  title text not null check (char_length(title) between 1 and 120),
+  dose smallint,
+  created_by uuid references auth.users (id) on delete set null default auth.uid(),
+  created_at timestamptz not null default now()
+);
+
+create unique index if not exists child_health_dismissals_unique
+  on public.child_health_dismissals (member_id, kind, title, coalesce(dose, 0));
+
 -- ---------- Notes（富文本记事本） ----------
 
 create table if not exists public.notes (
@@ -1269,6 +1284,7 @@ alter table public.relatives enable row level security;
 alter table public.family_settings enable row level security;
 alter table public.growth_records enable row level security;
 alter table public.child_health_events enable row level security;
+alter table public.child_health_dismissals enable row level security;
 alter table public.notes enable row level security;
 alter table public.push_bindings enable row level security;
 alter table public.reminder_deliveries enable row level security;
@@ -1421,6 +1437,21 @@ create policy "growth records delete owner or admin"
     public.is_family_member(family_id)
     and (created_by = auth.uid() or public.is_family_admin(family_id))
   );
+
+drop policy if exists "child health dismissals read family" on public.child_health_dismissals;
+create policy "child health dismissals read family"
+  on public.child_health_dismissals for select to authenticated
+  using (public.is_family_member(family_id));
+
+drop policy if exists "child health dismissals insert family" on public.child_health_dismissals;
+create policy "child health dismissals insert family"
+  on public.child_health_dismissals for insert to authenticated
+  with check (public.is_family_member(family_id));
+
+drop policy if exists "child health dismissals delete family" on public.child_health_dismissals;
+create policy "child health dismissals delete family"
+  on public.child_health_dismissals for delete to authenticated
+  using (public.is_family_member(family_id));
 
 drop policy if exists "child health read family" on public.child_health_events;
 create policy "child health read family"

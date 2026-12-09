@@ -520,7 +520,8 @@
       client.from('child_health_events').select('*').eq('family_id', familyId).order('given_on', { ascending: true }),
       client.from('member_birthday_recipients').select('member_id,recipient_member_id').eq('family_id', familyId),
       client.from('relatives').select('*').eq('family_id', familyId).order('birthday'),
-      client.from('family_settings').select('*').eq('family_id', familyId).maybeSingle()
+      client.from('family_settings').select('*').eq('family_id', familyId).maybeSingle(),
+      client.from('child_health_dismissals').select('*').eq('family_id', familyId)
     ]);
     const memberRows = results[0].data || [];
     const categoryRows = results[1].data || [];
@@ -579,6 +580,13 @@
       throw results[10].error;
     }
 
+    let dismissalRows = [];
+    if (!results[11].error) {
+      dismissalRows = results[11].data || [];
+    } else if (!/does not exist|schema cache|Could not find the table/i.test(results[11].error.message || '')) {
+      throw results[11].error;
+    }
+
     const members = buildMembers(memberRows, accessRows, assetRows, reminderRows);
     const categories = categoryRows.map(function (row) {
       return {
@@ -613,6 +621,7 @@
         return { memberId: row.member_id, recipientMemberId: row.recipient_member_id };
       }),
       relatives: relativeRows.map(mapRelative),
+      healthDismissals: dismissalRows.map(mapHealthDismissal),
       familySettings: {
         memberAdd: !settingsRow || settingsRow.member_add !== false,
         privateLinks: !settingsRow || settingsRow.private_links !== false,
@@ -818,6 +827,15 @@
     };
   }
 
+  function mapHealthDismissal(row) {
+    return {
+      memberId: row.member_id,
+      kind: row.kind === 'checkup' ? 'checkup' : 'vaccine',
+      title: row.title || '',
+      dose: row.dose == null ? null : Number(row.dose)
+    };
+  }
+
   function mapHealthEvent(row) {
     return {
       id: row.id,
@@ -938,6 +956,26 @@
     return result.data;
   }
 
+  // 待接种里选择「暂不接种」：从列表和推送里移除。
+  async function dismissHealthItem(input) {
+    if (!client || !ctx) throw new Error('AUTH_REQUIRED');
+    const memberId = input && input.memberId;
+    const title = String((input && input.title) || '').trim().slice(0, 120);
+    if (!memberId || !title) throw new Error('HEALTH_ITEM_REQUIRED');
+    const row = {
+      family_id: ctx.familyId,
+      member_id: memberId,
+      kind: input && input.kind === 'checkup' ? 'checkup' : 'vaccine',
+      title: title,
+      dose: input && input.dose != null ? Number(input.dose) : null
+    };
+    const result = await client.from('child_health_dismissals').insert(row);
+    if (result.error && !/duplicate key|23505/i.test(result.error.message || '')) {
+      throw result.error;
+    }
+    await reloadContext();
+  }
+
   async function deleteHealthEvent(id) {
     if (!client || !ctx) throw new Error('AUTH_REQUIRED');
     const result = await client.from('child_health_events').delete().eq('id', id);
@@ -1053,6 +1091,7 @@
       healthEvents: context.healthEvents,
       birthdayRecipients: context.birthdayRecipients,
       relatives: context.relatives,
+      healthDismissals: context.healthDismissals,
       familySettings: context.familySettings,
       currentUser: context.currentUser,
       family: context.familyMeta,
@@ -1741,6 +1780,7 @@
     saveGrowthRecord: saveGrowthRecord,
     deleteGrowthRecord: deleteGrowthRecord,
     saveHealthEvent: saveHealthEvent,
+    dismissHealthItem: dismissHealthItem,
     deleteHealthEvent: deleteHealthEvent,
     saveBirthdaySettings: saveBirthdaySettings,
     saveRelative: saveRelative,

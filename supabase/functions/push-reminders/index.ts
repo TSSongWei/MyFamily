@@ -415,6 +415,19 @@ async function collectHealth(now: Date, windowStart: Date, windowEnd: Date): Pro
       : `vaccine:${normalizeVaccineName(row.title)}#${row.dose || 1}`);
   }
 
+  // 在应用里选了「暂不接种/暂不体检」的项目不再推送。
+  const dismissed = new Set<string>();
+  const dismissalResult = await supabase
+    .from('child_health_dismissals')
+    .select('member_id,kind,title,dose');
+  if (!dismissalResult.error) {
+    for (const row of dismissalResult.data || []) {
+      dismissed.add(`${row.member_id}:${row.kind}:${row.title}#${row.dose || 1}`);
+    }
+  } else if (!/does not exist|Could not find the table|schema cache/i.test(dismissalResult.error.message || '')) {
+    throw dismissalResult.error;
+  }
+
   const items: { kind: 'vaccine' | 'checkup'; title: string; dose: number | null; months: number }[] = [];
   for (const group of NIP_VACCINE_PLAN) {
     for (const dose of group.doses) {
@@ -445,6 +458,7 @@ async function collectHealth(now: Date, windowStart: Date, windowEnd: Date): Pro
         ? `checkup:${item.title}`
         : `vaccine:${item.title}#${item.dose || 1}`;
       if (done.has(key)) continue;
+      if (dismissed.has(`${member.id}:${item.kind}:${item.title}#${item.dose || 1}`)) continue;
 
       const due = addMonthsToParts(solar.year, solar.month, solar.day, item.months);
       const occurrenceAt = fromShanghaiParts(due.year, due.month, due.day, 9, 0);

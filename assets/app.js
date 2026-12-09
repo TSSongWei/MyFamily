@@ -2414,9 +2414,9 @@
         (cloudReady ? '<button class="btn btn-primary btn-sm" type="button" data-action="add-measure" data-owner="' + esc(child.memberId) + '">' + icon('plus', 12) + '记录一次</button>' : '') +
       '</div>' +
       '<div class="cover-card-body">' +
-        (historyMeasures.length
-          ? '<div class="measure-timeline">' + historyRows + '</div>'
-          : '<div class="measure-empty">暂无更早的测量记录。</div>') +
+        (measures.length
+          ? '<div class="measure-timeline">' + measureRows + '</div>'
+          : '<div class="measure-empty">还没有身高体重记录。</div>') +
       '</div>' +
     '</div>';
     const coverContent = '<div class="growth-cover-content">' + coverTodos + trendCard + historyCard + '</div>';

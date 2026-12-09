@@ -2565,3 +2565,11 @@
 @media (max-width: 900px) {
   .growth-cover-stats { grid-template-columns: 1fr; }
 }
+
+/* 当前生长卡固定在第三列，与历史记录卡上下对齐 */
+.cover-stat-minis { grid-column: 1 / 3; }
+.cover-stat-growth { grid-column: 3; }
+@media (max-width: 900px) {
+  .cover-stat-minis { grid-column: 1 / -1; }
+  .cover-stat-growth { grid-column: 1 / -1; }
+}

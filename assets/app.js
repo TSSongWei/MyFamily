@@ -2298,7 +2298,7 @@
       reminderItems.sort(function (a, b) { return a.dueOn.localeCompare(b.dueOn); });
     }
     const reminderCard = reminderItems.length
-      ? '<div class="growth-side-card reminders-card">' +
+      ? '<div class="hero-reminders">' +
           '<div class="growth-side-title"><strong>待办提醒</strong><span class="text-mini">' + reminderItems.length + ' 项</span></div>' +
           '<div class="reminder-mini-list">' +
             reminderItems.slice(0, 6).map(function (item) {
@@ -2346,7 +2346,6 @@
           '<h1>' + esc(child.name) + '的成长册，<br><em>' + (yearNumber ? '第 ' + yearNumber + ' 年' : '正在长大') + '</em>，还在继续。</h1>' +
           '<p class="growth-intro">' + esc(child.intro) + '</p>' +
           birthHTML +
-          healthAlert +
           '<div class="growth-stats">' +
             '<div class="growth-stat"><strong>' + child.stats.records + '</strong><span>条成长记录</span></div>' +
             '<div class="growth-stat"><strong>' + photoStat + '</strong><span>张照片</span></div>' +
@@ -2362,6 +2361,7 @@
               ? '<button class="btn btn-outline" type="button" data-action="demo-link" data-context="成长网盘相册">' + icon('image', 15) + '查看全部照片</button>'
               : '<button class="btn btn-outline" type="button" data-view="library">' + icon('library', 15) + '查看全部资料</button>') +
           '</div>' +
+          reminderCard +
         '</div>' +
         heroMedia +
       '</section>' +
@@ -2373,7 +2373,6 @@
           '<div class="timeline">' + timeline + '</div>' +
         '</div>' +
         '<aside class="growth-side" aria-label="成长数据">' +
-          reminderCard +
           '<div class="growth-side-card">' +
             '<div class="growth-side-title"><strong>成长数据</strong>' +
               (cloudReady

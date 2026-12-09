@@ -373,7 +373,7 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   padding: clamp(28px, 3.4vw, 43px);
 }
 .growth-kicker {
@@ -2230,3 +2230,13 @@
 .reminder-mini-more { margin-top: 8px; font-size: 9px; }
 @media (min-width: 901px) { .growth-hero .growth-health-alert { display: none; } }
 @media (max-width: 900px) { .reminders-card { display: none; } }
+
+/* ---------- 成长册 hero · 待办提醒 ---------- */
+.hero-reminders { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
+.hero-reminders .growth-side-title { margin-bottom: 4px; }
+.hero-reminders .reminder-mini-list { max-height: 190px; overflow: auto; }
+.hero-reminders .reminder-mini-row { padding: 6px 7px; }
+@media (max-width: 900px) {
+  .hero-reminders { margin-top: 16px; }
+  .hero-reminders .reminder-mini-list { max-height: none; }
+}

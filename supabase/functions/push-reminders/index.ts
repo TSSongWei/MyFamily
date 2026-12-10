@@ -506,9 +506,12 @@ async function collectHealth(now: Date, windowStart: Date, windowEnd: Date): Pro
   return out;
 }
 
-// 微信通知标题只露出约 14 个字，标题必须直接给结论：
-// 谁、什么事、逾期多久、一共几条。点开详情再看完整清单。
+// 微信通知标题只露出约 14 个字；每条提醒单独发一条，
+// 标题只写这一条的主语和逾期天数，正文给完整信息。
 const TITLE_LIMIT = 14;
+// Server酱免费版每个 SendKey 每天 5 条。当天第 5 条改为维护提醒，
+// 把没来得及单独发的提醒汇总在正文里，避免静默丢提醒。
+const DAILY_PUSH_LIMIT = 5;
 
 function clipTitle(text: string, max: number): string {
   const value = String(text || '').replace(/\s+/g, ' ').trim();
@@ -534,6 +537,13 @@ function sourceRank(source: Candidate['source']): number {
   return 3;
 }
 
+function sortByUrgency(items: Candidate[], now: Date): Candidate[] {
+  return items.slice().sort((a, b) => {
+    const diff = overdueDays(b, now) - overdueDays(a, now);
+    return diff !== 0 ? diff : sourceRank(a.source) - sourceRank(b.source);
+  });
+}
+
 // 标题里最短的主语：孩子体检 → 诺诺体检；亲人生日 → 麻麻生日。
 function shortLead(item: Candidate): string {
   const title = safeText(item.title);
@@ -549,41 +559,92 @@ function shortLead(item: Candidate): string {
   return title;
 }
 
-function buildTitle(candidates: Candidate[], now: Date): string {
-  if (!candidates.length) return '家庭提醒';
-  // 优先展示最该处理的：逾期最久的一条；同一天数时按来源排序。
-  const sorted = candidates.slice().sort((a, b) => {
-    const diff = overdueDays(b, now) - overdueDays(a, now);
-    return diff !== 0 ? diff : sourceRank(a.source) - sourceRank(b.source);
-  });
-  const top = sorted[0];
-  const days = overdueDays(top, now);
-  const urgency = days > 0 ? `逾期${days}天` : '';
-  const suffix = candidates.length > 1 ? `等${candidates.length}条` : '';
-  // 先保住「逾期 N 天」和「等 N 条」，再用剩余字数截取主语。
-  const subjectLimit = TITLE_LIMIT - urgency.length - suffix.length;
-  const subject = clipTitle(shortLead(top), Math.max(1, subjectLimit));
-  const title = clipTitle(subject + urgency + suffix, TITLE_LIMIT);
-  return title || clipTitle(shortLead(top), TITLE_LIMIT);
+function buildTitle(item: Candidate, now: Date): string {
+  const days = overdueDays(item, now);
+  // 逾期给天数；到期当天给「到期」；其余只给主语。
+  const status = days > 0 ? `逾期${days}天` : (item.source === 'asset' ? '到期' : '');
+  // 先保住状态词，再用剩余字数截取主语。
+  const subject = clipTitle(shortLead(item), Math.max(1, TITLE_LIMIT - status.length));
+  return clipTitle(subject + status, TITLE_LIMIT);
 }
 
-function buildDigest(candidates: Candidate[]): string {
-  const groups = new Map<string, Candidate[]>();
-  for (const item of candidates) {
-    const key = formatShanghai(item.reminder_at);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(item);
-  }
-  let content = `本次共有 **${candidates.length}** 条提醒：\n\n`;
-  for (const [label, items] of groups) {
-    content += `### ${label}\n`;
-    for (const item of items) {
-      content += `- **${safeText(item.title)}**（${safeText(item.context)}）\n`;
-    }
-    content += '\n';
+function buildItemDigest(item: Candidate): string {
+  let content = `### ${safeText(item.title)}\n` +
+    `- 提醒时间：${formatShanghai(item.reminder_at)}\n` +
+    `- ${safeText(item.context)}`;
+  if (APP_URL) content += `\n\n[打开家序](${APP_URL})`;
+  return content;
+}
+
+// 当日额度用完时的第 5 条：列出剩余提醒，提示维护。
+function buildLimitTitle(): string {
+  return `推送已达${DAILY_PUSH_LIMIT}条·请维护`;
+}
+
+function buildLimitDigest(items: Candidate[]): string {
+  let content = `今日微信推送已达 ${DAILY_PUSH_LIMIT} 条上限，剩余 ${items.length} 条提醒未单独发送：\n\n`;
+  for (const item of items) {
+    content += `- **${safeText(item.title)}**（${safeText(item.context)}）\n`;
   }
   if (APP_URL) content += `\n[打开家序](${APP_URL})`;
   return content;
+}
+
+// 当天已经发过多少条（按发送批次计；老版本合并摘要算一条）。
+async function countSentToday(recipientKey: string, now: Date): Promise<number> {
+  const parts = toShanghaiParts(now);
+  const dayStart = fromShanghaiParts(parts.year, parts.month, parts.day, 0, 0);
+  const { data, error } = await supabase
+    .from('reminder_deliveries')
+    .select('sent_at')
+    .eq('channel', 'serverchan')
+    .eq('recipient_key', recipientKey)
+    .gte('sent_at', dayStart.toISOString());
+  if (error) throw error;
+  const stamps = new Set((data || []).map((row: any) => String(row.sent_at).slice(0, 19)));
+  return stamps.size;
+}
+
+async function deliverIndividually(
+  sendKey: string,
+  candidates: Candidate[],
+  recipientKey: string,
+  now: Date,
+): Promise<number> {
+  if (!candidates.length) return 0;
+  const sentToday = await countSentToday(recipientKey, now);
+  const remaining = Math.max(0, DAILY_PUSH_LIMIT - sentToday);
+  if (remaining <= 0) return 0;
+
+  let covered = 0;
+  const sendOne = async (item: Candidate) => {
+    try {
+      await sendServerChan(sendKey, buildTitle(item, now), buildItemDigest(item));
+      await recordDeliveries([item], 'serverchan', recipientKey);
+      covered += 1;
+    } catch (error) {
+      console.error('[push-reminders] 单条推送失败', recipientKey, item.source, item.subject_id, error);
+    }
+  };
+
+  if (candidates.length <= remaining) {
+    for (const item of candidates) await sendOne(item);
+    return covered;
+  }
+
+  // 超过当天剩余额度：前面的单独发，最后一条额度留给维护提醒。
+  const direct = candidates.slice(0, Math.max(0, remaining - 1));
+  const rest = candidates.slice(direct.length);
+  for (const item of direct) await sendOne(item);
+  try {
+    await sendServerChan(sendKey, buildLimitTitle(), buildLimitDigest(rest));
+    // 剩余项已在维护消息正文里列出，记为已推送，避免下一次 cron 反复重试。
+    await recordDeliveries(rest, 'serverchan', recipientKey);
+    covered += rest.length;
+  } catch (error) {
+    console.error('[push-reminders] 维护提醒发送失败', recipientKey, error);
+  }
+  return covered;
 }
 
 async function loadSent(channel: string, from: Date, to: Date, recipientKey: string): Promise<Set<string>> {
@@ -729,15 +790,14 @@ Deno.serve(async (req) => {
         });
         if (!due.length) continue;
 
-        // 单个成员的 SendKey 失效不能中断其他人的推送。
+        // 每条单独发；单个成员的 SendKey 失效不能中断其他人的推送。
         try {
-          await sendServerChan(
+          total += await deliverIndividually(
             binding.send_key,
-            buildTitle(due, now),
-            buildDigest(due),
+            sortByUrgency(due, now),
+            String(binding.member_id),
+            now,
           );
-          await recordDeliveries(due, 'serverchan', String(binding.member_id));
-          total += due.length;
         } catch (sendError) {
           console.error('[push-reminders] 成员推送失败', binding.member_id, sendError);
         }
@@ -759,13 +819,13 @@ Deno.serve(async (req) => {
       !(item.source === 'health' && recentHealth.has(String(item.subject_id))));
     if (!due.length) return json({ sent: false, count: 0, skipped: allCandidates.length, provider: 'serverchan' });
 
-    await sendServerChan(
+    const covered = await deliverIndividually(
       SERVERCHAN_KEY,
-      buildTitle(due, now),
-      buildDigest(due),
+      sortByUrgency(due, now),
+      'legacy',
+      now,
     );
-    await recordDeliveries(due, 'serverchan', 'legacy');
-    return json({ sent: true, provider: 'serverchan', count: due.length });
+    return json({ sent: covered > 0, provider: 'serverchan', count: covered });
   } catch (error) {
     console.error('[push-reminders]', error);
     return json({ error: String(error?.message || error) }, 500);

@@ -506,9 +506,9 @@ async function collectHealth(now: Date, windowStart: Date, windowEnd: Date): Pro
   return out;
 }
 
-// Server酱标题上限约 32 字；把具体内容放进标题，
-// 这样即使不点开详情，微信通知里也能直接看到提醒的是什么。
-const TITLE_LIMIT = 32;
+// 微信通知标题只露出约 14 个字，标题必须直接给结论：
+// 谁、什么事、逾期多久、一共几条。点开详情再看完整清单。
+const TITLE_LIMIT = 14;
 
 function clipTitle(text: string, max: number): string {
   const value = String(text || '').replace(/\s+/g, ' ').trim();
@@ -517,14 +517,54 @@ function clipTitle(text: string, max: number): string {
   return value.slice(0, Math.max(0, max - 1)) + '…';
 }
 
-function buildTitle(candidates: Candidate[]): string {
-  const first = candidates[0];
-  const label = safeText(first?.title || '家庭提醒');
-  if (candidates.length <= 1) {
-    return clipTitle(label, TITLE_LIMIT);
+// 以事件发生日计算逾期天数；生日、未来事件返回 0。
+function overdueDays(item: Candidate, now: Date): number {
+  const occ = toShanghaiParts(item.occurrence_at);
+  const cur = toShanghaiParts(now);
+  const occUtc = Date.UTC(occ.year, occ.month - 1, occ.day);
+  const todayUtc = Date.UTC(cur.year, cur.month - 1, cur.day);
+  return Math.max(0, Math.round((todayUtc - occUtc) / 86400000));
+}
+
+// 同一紧急程度下，健康 / 到期优先于生日，记事本最后。
+function sourceRank(source: Candidate['source']): number {
+  if (source === 'health') return 0;
+  if (source === 'asset') return 1;
+  if (source === 'member') return 2;
+  return 3;
+}
+
+// 标题里最短的主语：孩子体检 → 诺诺体检；亲人生日 → 麻麻生日。
+function shortLead(item: Candidate): string {
+  const title = safeText(item.title);
+  if (item.source === 'health') {
+    const parts = title.split('·');
+    const name = (parts.length > 1 ? parts[0] : '').trim();
+    if (!name) return title;
+    return name + (/体检/.test(title + item.context) ? '体检' : '疫苗');
   }
-  const suffix = ` 等 ${candidates.length} 条`;
-  return `${clipTitle(label, TITLE_LIMIT - suffix.length)}${suffix}`;
+  if (item.source === 'member') {
+    return title.replace(/\s*的生日\s*$/, '') + '生日';
+  }
+  return title;
+}
+
+function buildTitle(candidates: Candidate[], now: Date): string {
+  if (!candidates.length) return '家庭提醒';
+  // 优先展示最该处理的：逾期最久的一条；同一天数时按来源排序。
+  const sorted = candidates.slice().sort((a, b) => {
+    const diff = overdueDays(b, now) - overdueDays(a, now);
+    return diff !== 0 ? diff : sourceRank(a.source) - sourceRank(b.source);
+  });
+  const top = sorted[0];
+  const days = overdueDays(top, now);
+  const urgency = days > 0 ? `逾期${days}天` : '';
+  const suffix = candidates.length > 1 ? `等${candidates.length}条` : '';
+  // 先保住「逾期 N 天」和「等 N 条」，再用剩余字数截取主语。
+  const subjectLimit = TITLE_LIMIT - urgency.length - suffix.length;
+  const subject = clipTitle(shortLead(top), Math.max(1, subjectLimit));
+  const title = clipTitle(subject + urgency + suffix, TITLE_LIMIT);
+  return title || clipTitle(shortLead(top), TITLE_LIMIT);
 }
 
 function buildDigest(candidates: Candidate[]): string {
@@ -691,7 +731,7 @@ Deno.serve(async (req) => {
 
         await sendServerChan(
           binding.send_key,
-          buildTitle(due),
+          buildTitle(due, now),
           buildDigest(due),
         );
         await recordDeliveries(due, 'serverchan', String(binding.member_id));
@@ -716,7 +756,7 @@ Deno.serve(async (req) => {
 
     await sendServerChan(
       SERVERCHAN_KEY,
-      buildTitle(due),
+      buildTitle(due, now),
       buildDigest(due),
     );
     await recordDeliveries(due, 'serverchan', 'legacy');

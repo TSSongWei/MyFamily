@@ -1832,7 +1832,7 @@
 .measure-delta { margin-left: 4px; padding: 1px 5px; border-radius: 999px; font-size: 8px; }
 .measure-delta.is-up { color: var(--green); background: var(--green-pale); }
 .measure-delta.is-down { color: var(--accent); background: var(--accent-soft); }
-.measure-timeline .measure-note { flex-basis: 100%; color: var(--muted); font-size: 9.5px; }
+.measure-timeline .measure-note { flex-basis: 100%; margin-top: 0; padding-top: 0; border-top: 0; color: var(--muted); font-size: 9.5px; }
 .measure-chevron { color: var(--faint); }
 .measure-empty { padding: 22px; border: 1px dashed var(--line); border-radius: 18px; color: var(--muted); font-size: 10px; text-align: center; }
 
@@ -1969,6 +1969,7 @@
   .reminder-links { grid-template-columns: 1fr; }
   .reminder-manage-card { grid-template-columns: auto minmax(0, 1fr); }
   .reminder-manage-card .btn,
+  .reminder-manage-card .rm-actions,
   .rm-readonly { grid-column: 2; justify-self: start; }
 }
 

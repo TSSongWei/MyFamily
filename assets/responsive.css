@@ -296,11 +296,19 @@
 }
 
 @media (max-width: 520px) {
-  /* 「我的」空间模块在手机上一行三个，避免 2+1 留空 */
-  .mine-grid--space { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  /* 「我的」空间模块只有成长与成员两张卡，两列铺满，避免第三列留空 */
+  .mine-grid--space { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .mine-grid--space .mine-tile { padding: 11px 9px; }
   .mine-grid--space .mine-tile strong { font-size: 10.5px; }
   .mine-grid--space .mine-tile small { font-size: 8px; line-height: 1.45; }
+  /* 两列成员卡较窄：角色徽标保持单行，操作按钮必要时换行，避免挤压姓名 */
+  .member-role-badge { white-space: nowrap; }
+  .member-card-tools { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+}
+
+@media (max-width: 340px) {
+  /* 极窄屏：让说明文字提前换行，避免被右下角的「仅家庭成员可见」角标压住 */
+  .family-photo-fallback small { max-width: 122px; }
 }
 
 @media (max-width: 390px) {
@@ -312,18 +320,30 @@
   .growth-stats { gap: 13px; }
   .growth-stat strong { font-size: 15px; }
   .member-grid { grid-template-columns: 1fr; }
-  .member-card { display: grid; grid-template-columns: 48px 1fr; column-gap: 11px; }
-  .member-card-top { grid-row: span 2; }
-  .member-card .avatar-xl { width: 43px; height: 43px; }
-  .member-name { margin-top: 0; align-self: end; }
-  .member-relation { align-self: start; }
-  .member-stats { grid-column: span 2; }
-  .member-foot { grid-column: span 2; }
+  /* 头像占左列，姓名/称谓占中列，角色与操作靠右。
+     .member-card-top 用 display:contents 拆开，避免角色徽标被挤进 48px 头像列而压住姓名。 */
+  .member-card { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 11px; align-items: start; }
+  .member-card-top { display: contents; }
+  .member-card .avatar-xl { grid-column: 1; grid-row: 1 / span 2; width: 43px; height: 43px; }
+  .member-name { grid-column: 2; grid-row: 1; margin-top: 0; align-self: end; }
+  .member-relation { grid-column: 2; grid-row: 2; align-self: start; }
+  .member-card-tools { grid-column: 3; grid-row: 1 / span 2; align-self: start; justify-self: end; flex-wrap: wrap; justify-content: flex-end; }
+  .member-birth-meta,
+  .member-relative-note,
+  .member-stats,
+  .member-foot { grid-column: 1 / -1; }
   .family-hero-actions { flex-direction: column; }
   .family-hero-actions .btn { width: 100%; }
   .page-actions { flex-wrap: wrap; }
   .page-actions .btn { min-width: calc(50% - 5px); }
   .filter-controls .filter-field { flex: 1 1 100%; }
+}
+
+/* 手机上成长封面三张卡纵向排列，改为按内容自适应高度，
+   避免固定高度把「生长趋势」的 BMI 和「历史记录」的行裁掉。 */
+@media (max-width: 900px) {
+  .growth-cover-content .cover-card { height: auto; }
+  .growth-cover-content .cover-card .cover-card-body { overflow: visible; }
 }
 
 @media (prefers-reduced-motion: reduce) {

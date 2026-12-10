@@ -729,13 +729,18 @@ Deno.serve(async (req) => {
         });
         if (!due.length) continue;
 
-        await sendServerChan(
-          binding.send_key,
-          buildTitle(due, now),
-          buildDigest(due),
-        );
-        await recordDeliveries(due, 'serverchan', String(binding.member_id));
-        total += due.length;
+        // 单个成员的 SendKey 失效不能中断其他人的推送。
+        try {
+          await sendServerChan(
+            binding.send_key,
+            buildTitle(due, now),
+            buildDigest(due),
+          );
+          await recordDeliveries(due, 'serverchan', String(binding.member_id));
+          total += due.length;
+        } catch (sendError) {
+          console.error('[push-reminders] 成员推送失败', binding.member_id, sendError);
+        }
       }
       return json({ sent: total > 0, provider: 'serverchan', count: total });
     }

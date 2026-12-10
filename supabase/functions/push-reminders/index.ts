@@ -559,10 +559,18 @@ function shortLead(item: Candidate): string {
   return title;
 }
 
+function isTodayEvent(item: Candidate, now: Date): boolean {
+  const occ = toShanghaiParts(item.occurrence_at);
+  const cur = toShanghaiParts(now);
+  return occ.year === cur.year && occ.month === cur.month && occ.day === cur.day;
+}
+
 function buildTitle(item: Candidate, now: Date): string {
   const days = overdueDays(item, now);
-  // 逾期给天数；到期当天给「到期」；其余只给主语。
-  const status = days > 0 ? `逾期${days}天` : (item.source === 'asset' ? '到期' : '');
+  // 逾期给天数；资料当天到期给「到期」；其余只给主语。
+  const status = days > 0
+    ? `逾期${days}天`
+    : (item.source === 'asset' && isTodayEvent(item, now) ? '到期' : '');
   // 先保住状态词，再用剩余字数截取主语。
   const subject = clipTitle(shortLead(item), Math.max(1, TITLE_LIMIT - status.length));
   return clipTitle(subject + status, TITLE_LIMIT);

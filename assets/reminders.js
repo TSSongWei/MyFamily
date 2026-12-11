@@ -20,6 +20,11 @@
   const PHONE_ALIAS_DOMAIN = 'family.local';
   const FAMILY_KEY = 'fv_active_family';
   const DAY = 86400000;
+  const PIN_KEY = 'fv_board_pinned_v1';
+  const HIDDEN_KEY = 'fv_board_hidden_v1';
+
+  let swipeState = null;
+  let ignoreClickUntil = 0;
 
   const state = {
     client: null,
@@ -36,6 +41,32 @@
     loading: false,
     lastUpdated: null
   };
+
+  function readPinned() {
+    try {
+      const value = JSON.parse(localStorage.getItem(PIN_KEY) || '[]');
+      return new Set(Array.isArray(value) ? value : []);
+    } catch (err) { return new Set(); }
+  }
+
+  function writePinned(pinned) {
+    try { localStorage.setItem(PIN_KEY, JSON.stringify(Array.from(pinned))); } catch (err) { /* noop */ }
+  }
+
+  function readHidden() {
+    try {
+      const value = JSON.parse(localStorage.getItem(HIDDEN_KEY) || '{}');
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    } catch (err) { return {}; }
+  }
+
+  function writeHidden(hidden) {
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden)); } catch (err) { /* noop */ }
+  }
+
+  function itemHiddenKey(item) {
+    return item.id + '@' + (item.date || '');
+  }
 
   function isAdmin() {
     return !!(state.access && (state.access.role === 'owner' || state.access.role === 'admin'));
@@ -477,7 +508,7 @@
       if (seenBirthday.has(birthdayKey)) return;
       seenBirthday.add(birthdayKey);
       const next = window.FVLunar.nextBirthday(person);
-      if (!next || next.daysLeft > 30) return;
+      if (!next) return;
       addItem({
         id: 'birthday-' + person.source + '-' + person.id,
         type: 'birthday',
@@ -537,7 +568,16 @@
       });
     });
 
+    const pinned = readPinned();
+    const hidden = readHidden();
+    state.items = state.items.filter(function (item) { return !hidden[itemHiddenKey(item)]; });
+    state.items.forEach(function (item) { item.pinned = pinned.has(item.id); });
+    // 已逾期优先；同组内手动置顶优先，再按倒计时。
     state.items.sort(function (a, b) {
+      const aOverdue = a.diff < 0;
+      const bOverdue = b.diff < 0;
+      if (aOverdue !== bOverdue) return aOverdue ? -1 : 1;
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
       if (a.sortTs !== b.sortTs) return a.sortTs - b.sortTs;
       return typeRank(a.type) - typeRank(b.type);
     });
@@ -574,21 +614,33 @@
     return '<strong>' + esc(relativeText(item.diff)) + '</strong> · ' + esc(dateText) + (clock ? ' ' + clock : '');
   }
 
+  function swipeWrapHTML(item, inner) {
+    const pinLabel = item.pinned ? '取消置顶' : '置顶';
+    return '<div class="swipe" data-swipe-id="' + esc(item.id) + '" data-swipe-key="' + esc(itemHiddenKey(item)) + '">' +
+      '<div class="swipe-actions">' +
+        '<button class="swipe-btn is-pin" type="button" data-swipe-pin>' + pinLabel + '</button>' +
+        '<button class="swipe-btn is-delete" type="button" data-swipe-delete>删除</button>' +
+      '</div>' +
+      '<div class="swipe-content">' + inner + '</div>' +
+    '</div>';
+  }
+
   function itemHTML(item) {
     const canEdit = !!(item.edit && item.edit.canEdit);
     const lunarHint = item.edit && item.edit.lunar ? '农历生日请在完整应用修改' : '';
     const detail = item.detail || lunarHint;
+    const pinMark = item.pinned ? '<span class="pin-mark">置顶</span>' : '';
     const bottom = (detail || canEdit)
       ? '<div class="item-bottom">' +
           (detail ? '<span class="item-note">' + esc(detail) + '</span>' : '<span></span>') +
           (canEdit ? '<button class="item-edit" type="button" data-edit-id="' + esc(item.id) + '">改时间</button>' : '') +
         '</div>'
       : '';
-    return '<article class="item is-' + item.status + '">' +
+    const inner = '<article class="item is-' + item.status + '">' +
       '<span class="item-bar"></span>' +
       '<div class="item-body">' +
         '<div class="item-top">' +
-          '<span class="item-kind kind-' + item.type + '"><i></i>' + esc(item.kind) + '</span>' +
+          '<span class="item-kind kind-' + item.type + '"><i></i>' + esc(item.kind) + pinMark + '</span>' +
           '<span class="item-time">' + itemTimeHTML(item) + '</span>' +
         '</div>' +
         '<div class="item-title">' + esc(item.title) + '</div>' +
@@ -596,6 +648,7 @@
         bottom +
       '</div>' +
     '</article>';
+    return swipeWrapHTML(item, inner);
   }
 
   function itemsHTML(items, emptyText) {
@@ -607,11 +660,13 @@
     const canEdit = !!(item.edit && item.edit.canEdit);
     const timeClass = item.diff < 0 ? 'is-overdue' : (item.diff === 0 ? 'is-today' : '');
     const timeText = '<span class="summary-time ' + timeClass + '">' + esc(relativeText(item.diff)) + '</span> · ' + esc(formatMonthDay(item.time || item.date));
-    return '<div class="summary-row is-' + item.status + '">' +
+    const pinMark = item.pinned ? '<span class="pin-mark">顶</span>' : '';
+    const inner = '<div class="summary-row is-' + item.status + (item.pinned ? ' is-pinned' : '') + '">' +
       '<span class="summary-kind kind-' + item.type + '">' + esc(item.kind) + '</span>' +
-      '<span class="summary-main"><strong>' + esc(item.title) + '</strong><small>' + timeText + '</small></span>' +
+      '<span class="summary-main"><strong>' + pinMark + esc(item.title) + '</strong><small>' + timeText + '</small></span>' +
       (canEdit ? '<button class="item-edit" type="button" data-edit-id="' + esc(item.id) + '">改时间</button>' : '') +
     '</div>';
+    return swipeWrapHTML(item, inner);
   }
 
   function renderSections() {
@@ -620,7 +675,7 @@
     const birthdays = state.items.filter(function (item) { return item.type === 'birthday'; });
     $('#listGrowth').innerHTML = itemsHTML(growth, '近期没有成长或记事提醒');
     $('#listAssets').innerHTML = itemsHTML(assets, '暂无近期到期的文件');
-    $('#listBirthdays').innerHTML = itemsHTML(birthdays, '近 30 天没有生日');
+    $('#listBirthdays').innerHTML = itemsHTML(birthdays, '还没有生日记录');
     $('#growthCount').textContent = growth.length + ' 项';
     $('#assetsCount').textContent = assets.length + ' 项';
     $('#birthdaysCount').textContent = birthdays.length + ' 项';
@@ -653,6 +708,7 @@
     $('#lastUpdated').textContent = state.lastUpdated ? '更新于 ' + formatClock(state.lastUpdated.toISOString()) : '';
     $('#summary').innerHTML = summaryHTML();
     renderSections();
+    updateRestoreButton();
   }
 
   /* ---------- 数据加载 ---------- */
@@ -853,6 +909,60 @@
     }
   }
 
+  /* ---------- 新增生日 ---------- */
+
+  function openBirthdayEditor() {
+    $('#birthdayName').value = '';
+    $('#birthdayRelation').value = '';
+    $('#birthdayDate').value = '';
+    $('#birthdayCalendar').value = 'gregorian';
+    $('#birthdayEditor').hidden = false;
+    setTimeout(function () { $('#birthdayName').focus(); }, 40);
+  }
+
+  function closeBirthdayEditor() {
+    $('#birthdayEditor').hidden = true;
+  }
+
+  async function saveBirthday() {
+    const name = $('#birthdayName').value.trim();
+    const birthday = $('#birthdayDate').value;
+    if (!name) { toast('请填写姓名'); $('#birthdayName').focus(); return; }
+    if (!birthday) { toast('请选择生日'); $('#birthdayDate').focus(); return; }
+    const relation = $('#birthdayRelation').value.trim() || '亲人';
+    const calendar = $('#birthdayCalendar').value === 'lunar' ? 'lunar' : 'gregorian';
+    const btn = $('#birthdaySave');
+    btn.disabled = true; btn.textContent = '保存中…';
+    try {
+      const result = await state.client.from('relatives').insert({
+        family_id: state.access.family_id,
+        created_by: state.user.id,
+        name: name.slice(0, 40),
+        relation: relation.slice(0, 30),
+        birthday: birthday,
+        birthday_calendar: calendar,
+        birthday_is_leap: false,
+        push_member_ids: []
+      });
+      if (result.error) throw result.error;
+      closeBirthdayEditor();
+      toast('生日已保存');
+      await loadData();
+    } catch (err) {
+      toast(friendlyError(err), true);
+    } finally {
+      btn.disabled = false; btn.textContent = '保存';
+    }
+  }
+
+  /* ---------- 右下角加号菜单 ---------- */
+
+  function setFabMenu(open) {
+    $('#fabMenu').classList.toggle('is-open', open);
+    $('#fabToggle').setAttribute('aria-expanded', String(open));
+    $('#fabScrim').hidden = !open;
+  }
+
   /* ---------- 登录 / 启动 ---------- */
 
   function friendlyError(err) {
@@ -899,6 +1009,116 @@
     toast._timer = setTimeout(function () { el.classList.remove('is-visible'); }, 2600);
   }
 
+  /* ---------- 置顶 / 移除 / 右滑 ---------- */
+
+  function updateRestoreButton() {
+    const btn = $('#restoreHidden');
+    if (!btn) return;
+    const count = Object.keys(readHidden()).length;
+    btn.hidden = !count;
+    btn.textContent = '恢复已隐藏的提醒' + (count ? '（' + count + '）' : '');
+  }
+
+  function setPinned(id) {
+    const pinned = readPinned();
+    if (pinned.has(id)) pinned.delete(id);
+    else pinned.add(id);
+    writePinned(pinned);
+    buildItems();
+    render();
+    toast(pinned.has(id) ? '已置顶' : '已取消置顶');
+  }
+
+  function hideItem(key) {
+    if (!key) return;
+    const hidden = readHidden();
+    hidden[key] = true;
+    writeHidden(hidden);
+    buildItems();
+    render();
+    toast('已从看板移除，原始资料未删除');
+  }
+
+  function restoreHiddenItems() {
+    try { localStorage.removeItem(HIDDEN_KEY); } catch (err) { /* noop */ }
+    buildItems();
+    render();
+    toast('已恢复隐藏的提醒');
+  }
+
+  function closeSwipe(wrap) {
+    if (!wrap) return;
+    wrap.classList.remove('is-open');
+    wrap.classList.remove('is-dragging');
+    const content = wrap.querySelector('.swipe-content');
+    if (content) {
+      content.style.transition = 'transform 0.18s ease';
+      content.style.transform = 'translateX(0)';
+    }
+  }
+
+  function closeOtherSwipes(except) {
+    $$('.swipe.is-open').forEach(function (wrap) {
+      if (wrap !== except) closeSwipe(wrap);
+    });
+  }
+
+  function onSwipeStart(event) {
+    const wrap = event.target.closest('.swipe');
+    if (!wrap || event.target.closest('button, a, input, select, textarea')) {
+      if (!wrap) closeOtherSwipes(null);
+      swipeState = null;
+      return;
+    }
+    const touch = event.touches[0];
+    swipeState = {
+      wrap: wrap,
+      content: wrap.querySelector('.swipe-content'),
+      x: touch.clientX,
+      y: touch.clientY,
+      dx: 0,
+      opened: wrap.classList.contains('is-open'),
+      horizontal: false
+    };
+  }
+
+  function onSwipeMove(event) {
+    if (!swipeState || !swipeState.content) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - swipeState.x;
+    const dy = touch.clientY - swipeState.y;
+    swipeState.dx = dx;
+    if (Math.abs(dx) > Math.abs(dy) + 4 && Math.abs(dx) > 8) {
+      swipeState.horizontal = true;
+      swipeState.wrap.classList.add('is-dragging');
+      if (event.cancelable) event.preventDefault();
+      const base = swipeState.opened ? 128 : 0;
+      const move = Math.max(0, Math.min(128, base + dx));
+      swipeState.content.style.transition = 'none';
+      swipeState.content.style.transform = 'translateX(' + move + 'px)';
+    }
+  }
+
+  function onSwipeEnd() {
+    if (!swipeState) return;
+    const wrap = swipeState.wrap;
+    const content = swipeState.content;
+    const opened = swipeState.opened;
+    const dx = swipeState.dx;
+    const horizontal = swipeState.horizontal;
+    wrap.classList.remove('is-dragging');
+    if (horizontal) ignoreClickUntil = Date.now() + 200;
+    const final = Math.max(0, Math.min(128, (opened ? 128 : 0) + dx));
+    const shouldOpen = horizontal ? final > 60 : opened;
+    closeOtherSwipes(wrap);
+    wrap.classList.toggle('is-open', shouldOpen);
+    if (content) {
+      content.style.transition = 'transform 0.2s ease';
+      content.style.transform = 'translateX(' + (shouldOpen ? 128 : 0) + 'px)';
+    }
+    swipeState = null;
+  }
+
   function bindEvents() {
     $('#loginForm').addEventListener('submit', async function (event) {
       event.preventDefault();
@@ -940,9 +1160,22 @@
     });
 
     $('#board').addEventListener('click', function (event) {
+      const pinBtn = event.target.closest('[data-swipe-pin]');
+      if (pinBtn) { setPinned(pinBtn.closest('.swipe').getAttribute('data-swipe-id')); return; }
+      const delBtn = event.target.closest('[data-swipe-delete]');
+      if (delBtn) { hideItem(delBtn.closest('.swipe').getAttribute('data-swipe-key')); return; }
+      if (Date.now() < ignoreClickUntil) { ignoreClickUntil = 0; return; }
+      const openSwipe = event.target.closest('.swipe.is-open');
+      if (openSwipe) { closeSwipe(openSwipe); return; }
       const btn = event.target.closest('[data-edit-id]');
       if (btn) openEditor(btn.getAttribute('data-edit-id'));
     });
+
+    $('#board').addEventListener('touchstart', onSwipeStart, { passive: true });
+    $('#board').addEventListener('touchmove', onSwipeMove, { passive: false });
+    $('#board').addEventListener('touchend', onSwipeEnd);
+    $('#board').addEventListener('touchcancel', onSwipeEnd);
+    $('#restoreHidden').addEventListener('click', restoreHiddenItems);
 
     $('#editorClose').addEventListener('click', closeEditor);
     $('#editorCancel').addEventListener('click', closeEditor);
@@ -951,12 +1184,30 @@
       if (event.target === this) closeEditor();
     });
 
-    $('#addNoteBtn').addEventListener('click', openNoteEditor);
+    $('#fabToggle').addEventListener('click', function () {
+      setFabMenu(!$('#fabMenu').classList.contains('is-open'));
+    });
+    $('#fabScrim').addEventListener('click', function () { setFabMenu(false); });
+    $('#fabMenu').addEventListener('click', function (event) {
+      const action = event.target.closest('[data-fab]');
+      if (!action) return;
+      setFabMenu(false);
+      if (action.getAttribute('data-fab') === 'note') openNoteEditor();
+      else openBirthdayEditor();
+    });
+
     $('#noteEditorClose').addEventListener('click', closeNoteEditor);
     $('#noteCancel').addEventListener('click', closeNoteEditor);
     $('#noteSave').addEventListener('click', saveNote);
     $('#noteEditor').addEventListener('click', function (event) {
       if (event.target === this) closeNoteEditor();
+    });
+
+    $('#birthdayEditorClose').addEventListener('click', closeBirthdayEditor);
+    $('#birthdayCancel').addEventListener('click', closeBirthdayEditor);
+    $('#birthdaySave').addEventListener('click', saveBirthday);
+    $('#birthdayEditor').addEventListener('click', function (event) {
+      if (event.target === this) closeBirthdayEditor();
     });
 
     document.addEventListener('visibilitychange', function () {
@@ -1022,7 +1273,7 @@
 
   function initSectionState() {
     $$('.board-section').forEach(function (section) {
-      const key = 'fv_board_collapsed_' + (section.getAttribute('data-section') || '');
+      const key = 'fv_board_sections_v2_' + (section.getAttribute('data-section') || '');
       let collapsed = false;
       try { collapsed = localStorage.getItem(key) === '1'; } catch (err) { /* noop */ }
       if (collapsed) section.open = false;

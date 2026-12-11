@@ -6,6 +6,13 @@
   'use strict';
 
   const DATA = window.FV_DATA;
+  // 提醒看板会带 ?go=add 跳过来；登录数据就绪后直接打开「添加资料」。
+  const START_PARAMS = (function () {
+    try { return new URLSearchParams(window.location.search); } catch (err) { return null; }
+  })();
+  const START_ACTION = START_PARAMS ? (START_PARAMS.get('go') || '') : '';
+  const START_MODE = START_PARAMS ? (START_PARAMS.get('mode') || '') : '';
+  let startActionDone = false;
   // let：登录后由 assets/cloud.js 通过 window.FVSetData 替换为云端数据。
   let assets = DATA.assets;
   let members = DATA.members;
@@ -8405,6 +8412,17 @@
     if (patch.family) DATA.family = patch.family;
     if (patch.storage) DATA.storage = patch.storage;
     render();
+    if (START_ACTION === 'add' && !startActionDone) {
+      startActionDone = true;
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('go');
+        url.searchParams.delete('mode');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      } catch (err) { /* noop */ }
+      navigate('library');
+      openAdd(START_MODE === 'file' || START_MODE === 'vault' ? START_MODE : 'link');
+    }
     if (window.FVCloud && typeof window.FVCloud.consumeInviteNotice === 'function') {
       const notice = window.FVCloud.consumeInviteNotice();
       if (notice && notice.type === 'welcome') {

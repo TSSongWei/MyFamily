@@ -37,6 +37,7 @@
           <span class="brand-copy"><strong>家序</strong><small>提醒看板</small></span>
         </a>
         <div class="board-actions">
+          <a class="head-btn is-upload" href="./?go=add&mode=file">上传资料</a>
           <button id="refreshBtn" class="head-btn" type="button" aria-label="刷新">↻</button>
           <button id="logoutBtn" class="head-btn" type="button" aria-label="退出登录">退出</button>
         </div>
@@ -63,7 +64,7 @@
         <div id="listSummary" class="summary-list"></div>
       </details>
 
-      <details class="board-section" data-section="growth" open>
+      <details class="board-section" data-section="growth">
         <summary class="section-head">
           <h2 id="growthTitle">成长与记事</h2>
           <span class="section-meta"><span id="growthCount" class="section-count"></span><span class="section-chevron" aria-hidden="true">⌄</span></span>
@@ -71,7 +72,7 @@
         <div id="listGrowth" class="list"></div>
       </details>
 
-      <details class="board-section" data-section="assets" open>
+      <details class="board-section" data-section="assets">
         <summary class="section-head">
           <h2 id="assetsTitle">文件到期</h2>
           <span class="section-meta"><span id="assetsCount" class="section-count"></span><span class="section-chevron" aria-hidden="true">⌄</span></span>
@@ -79,7 +80,7 @@
         <div id="listAssets" class="list"></div>
       </details>
 
-      <details class="board-section" data-section="birthdays" open>
+      <details class="board-section" data-section="birthdays">
         <summary class="section-head">
           <h2 id="birthdaysTitle">生日</h2>
           <span class="section-meta"><span id="birthdaysCount" class="section-count"></span><span class="section-chevron" aria-hidden="true">⌄</span></span>
@@ -87,14 +88,20 @@
         <div id="listBirthdays" class="list"></div>
       </details>
 
-      <p class="list-note">看板只显示已逾期和近期的提醒；更远的提醒请打开完整应用查看。</p>
+      <p class="list-note">看板显示近期提醒，生日列表显示全部家人；更远的其他提醒请打开完整应用查看。右滑卡片可置顶或移除。</p>
+      <button id="restoreHidden" class="restore-hidden" type="button" hidden>恢复已隐藏的提醒</button>
       <footer class="board-foot">
         <a class="foot-link" href="./">打开完整家序应用 →</a>
         <span>微信推送在完整应用里配置</span>
       </footer>
     </main>
 
-    <button id="addNoteBtn" class="fab" type="button" aria-label="新增记事">+</button>
+    <div id="fabMenu" class="fab-menu">
+      <button id="fabToggle" class="fab" type="button" aria-label="新增" aria-expanded="false">+</button>
+      <button class="fab-action" type="button" data-fab="note"><span class="fab-action-glyph">✎</span>新增笔记</button>
+      <button class="fab-action" type="button" data-fab="birthday"><span class="fab-action-glyph">生</span>新增生日</button>
+    </div>
+    <div id="fabScrim" class="fab-scrim" hidden></div>
 
     <div id="editor" class="editor-layer" hidden>
       <section class="editor-card" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
@@ -124,6 +131,24 @@
         <div class="editor-actions">
           <button id="noteCancel" type="button">取消</button>
           <button id="noteSave" class="is-primary" type="button">保存</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="birthdayEditor" class="editor-layer" hidden>
+      <section class="editor-card" role="dialog" aria-modal="true" aria-labelledby="birthdayEditorTitle">
+        <div class="editor-head">
+          <strong id="birthdayEditorTitle">新增生日</strong>
+          <button id="birthdayEditorClose" class="editor-close" type="button" aria-label="关闭">关闭</button>
+        </div>
+        <label class="editor-field"><span>姓名</span><input id="birthdayName" type="text" maxlength="40" placeholder="例如：外婆" /></label>
+        <label class="editor-field"><span>关系（可选）</span><input id="birthdayRelation" type="text" maxlength="30" placeholder="例如：外婆 / 舅舅" /></label>
+        <label class="editor-field"><span>生日</span><input id="birthdayDate" type="date" /></label>
+        <label class="editor-field"><span>日历</span><select id="birthdayCalendar"><option value="gregorian">公历</option><option value="lunar">农历</option></select></label>
+        <p class="editor-hint">30 天内的生日会显示在「生日」列表；更远的保存后会在临近时出现。农历生日按农历月 / 日选择。</p>
+        <div class="editor-actions">
+          <button id="birthdayCancel" type="button">取消</button>
+          <button id="birthdaySave" class="is-primary" type="button">保存</button>
         </div>
       </section>
     </div>

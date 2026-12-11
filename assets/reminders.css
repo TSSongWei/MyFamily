@@ -199,33 +199,6 @@ p, h1, h2, h3 { margin: 0; }
 .summary-card.is-amber strong { color: var(--accent-deep); }
 .summary-card.is-green strong { color: var(--green-2); }
 
-/* ---------- 筛选 ---------- */
-
-.filters {
-  display: flex;
-  gap: 6px;
-  margin: 12px -14px 0;
-  padding: 0 14px 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.filters::-webkit-scrollbar { display: none; }
-.filter {
-  flex: none;
-  height: 31px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
-  background: rgba(255, 252, 246, 0.65);
-  font-size: 10.5px;
-  font-weight: 550;
-  transition: color 0.15s, background 0.15s, border-color 0.15s;
-}
-.filter b { margin-left: 4px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 9px; font-weight: 500; opacity: 0.7; }
-.filter.is-active { border-color: var(--green); color: #f8f4ea; background: var(--green); }
-.filter.is-active b { opacity: 0.75; }
-
 /* ---------- 列表 ---------- */
 
 .list { display: grid; gap: 7px; margin-top: 10px; }
@@ -269,7 +242,19 @@ p, h1, h2, h3 { margin: 0; }
 }
 .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; color: var(--faint); font-size: 9px; }
 .item-meta span { display: inline-flex; align-items: center; gap: 3px; }
-.item-note { margin-top: 5px; color: var(--muted); font-size: 9.5px; line-height: 1.55; }
+.item-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 5px; }
+.item-note { flex: 1; min-width: 0; color: var(--muted); font-size: 9.5px; line-height: 1.55; }
+.item-edit {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--green-2);
+  background: var(--surface-soft);
+  font-size: 9px;
+  font-weight: 550;
+}
+.item-edit:active { background: var(--green-soft); }
 .status-pill {
   flex: none;
   padding: 2px 7px;
@@ -299,30 +284,57 @@ p, h1, h2, h3 { margin: 0; }
 .empty span { font-size: 10px; }
 .list-note { margin: 11px 2px 0; color: var(--faint); font-size: 8.5px; line-height: 1.6; }
 
-/* ---------- 微信推送 ---------- */
+/* ---------- 编辑弹层 ---------- */
 
-.push-panel { margin-top: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
-.push-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 14px; }
-.push-head strong { font-size: 12.5px; font-weight: 650; }
-.push-head small { display: block; margin-top: 2px; color: var(--faint); font-size: 8.5px; }
-.push-badge { flex: none; padding: 3px 8px; border-radius: 999px; color: var(--green-2); background: var(--green-soft); font-size: 8.5px; font-weight: 650; }
-.push-badge.is-off { color: var(--muted); background: var(--surface-soft); }
-.push-body { padding: 0 14px 13px; }
-.push-hint { margin: 0 0 9px; color: var(--faint); font-size: 9px; line-height: 1.65; }
-.push-member { display: grid; grid-template-columns: 27px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgba(37, 54, 43, 0.06); }
-.push-avatar { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 50%; color: var(--c, var(--green)); background: var(--a, var(--green-soft)); font-size: 10px; font-weight: 700; }
-.push-member-copy { min-width: 0; }
-.push-member-copy strong { display: block; overflow: hidden; font-size: 10.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.push-member-copy small { color: var(--faint); font-size: 8px; }
-.push-key { width: 100%; height: 30px; margin-top: 3px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; outline: 0; background: var(--surface-soft); color: var(--ink-2); font-size: 9px; }
-.push-key:focus { border-color: var(--green-2); }
-.push-toggle { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 8.5px; white-space: nowrap; }
-.push-toggle input { accent-color: var(--green); }
-.push-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
-.push-btn { height: 33px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink-2); background: var(--surface-soft); font-size: 10px; font-weight: 550; }
-.push-btn.is-primary { border-color: var(--green); color: #f8f4ea; background: var(--green); }
-.push-btn:disabled { opacity: 0.55; }
-.push-note { margin-top: 9px; color: var(--faint); font-size: 8.5px; line-height: 1.65; }
+.editor-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  background: rgba(24, 35, 28, 0.42);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+.editor-card {
+  width: 100%;
+  max-width: 520px;
+  padding: 18px 18px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -20px 60px -30px rgba(17, 29, 22, 0.5);
+}
+.editor-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.editor-head strong { font-size: 15px; font-weight: 650; }
+.editor-close { padding: 4px 7px; border-radius: 7px; color: var(--muted); font-size: 10px; }
+.editor-field { display: grid; gap: 6px; margin-top: 14px; color: var(--ink-2); font-size: 11px; }
+.editor-field input {
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  outline: 0;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 15px;
+}
+.editor-field input:focus { border-color: var(--green-2); box-shadow: 0 0 0 3px rgba(36, 72, 58, 0.12); }
+.editor-hint { min-height: 16px; margin-top: 8px; color: var(--faint); font-size: 9px; line-height: 1.6; }
+.editor-actions { display: flex; gap: 8px; margin-top: 12px; }
+.editor-actions button {
+  flex: 1;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-soft);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 550;
+}
+.editor-actions .is-primary { border-color: var(--green); background: var(--green); color: #f8f4ea; }
+.editor-actions button:disabled { opacity: 0.55; }
 
 /* ---------- 页脚 / 提示 ---------- */
 

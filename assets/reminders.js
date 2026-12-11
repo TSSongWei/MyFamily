@@ -31,12 +31,15 @@
     relatives: [],
     healthEvents: [],
     dismissals: [],
-    bindings: [],
     items: [],
-    filter: 'all',
+    editing: null,
     loading: false,
     lastUpdated: null
   };
+
+  function isAdmin() {
+    return !!(state.access && (state.access.role === 'owner' || state.access.role === 'admin'));
+  }
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
@@ -405,7 +408,11 @@
           detail: offsetLabel(next.offset) + (repeatLabel(note.repeat) ? ' · ' + repeatLabel(note.repeat) : ''),
           date: next.at,
           time: next.at,
-          showTime: true
+          showTime: true,
+          edit: {
+            table: 'notes', id: note.id, field: 'remind_at', kind: 'note', offset: next.offset,
+            inputType: 'datetime-local', value: next.at, canEdit: isAdmin() || note.createdBy === state.user.id
+          }
         });
         return;
       }
@@ -425,7 +432,11 @@
             detail: diff < 0 ? '提醒时间已过，处理后可清除该提醒' : '今天的提醒时间已过',
             date: note.remind,
             time: note.remind,
-            showTime: true
+            showTime: true,
+            edit: {
+              table: 'notes', id: note.id, field: 'remind_at', kind: 'note', offset: 0,
+              inputType: 'datetime-local', value: note.remind, canEdit: isAdmin() || note.createdBy === state.user.id
+            }
           });
         }
       }
@@ -445,7 +456,11 @@
         meta: '资料到期' + (memberName(asset.owner_member_id) ? ' · ' + memberName(asset.owner_member_id) : ''),
         detail: diff < 0 ? '已过期，请更新或归档' : '到期前 30 天 / 1 天 / 当天会推送',
         date: asset.expires_on + 'T09:00',
-        time: asset.expires_on
+        time: asset.expires_on,
+        edit: {
+          table: 'assets', id: asset.id, field: 'expires_on', kind: 'asset',
+          inputType: 'date', value: asset.expires_on, canEdit: isAdmin() || asset.created_by === state.user.id
+        }
       });
     });
 
@@ -471,7 +486,15 @@
         meta: (person.relation || '家人') + ' · ' + next.display,
         detail: (next.age ? next.age + ' 岁 · ' : '') + (next.daysLeft === 0 ? '今天生日' : '还有 ' + next.daysLeft + ' 天'),
         date: next.date + 'T09:00',
-        time: next.date
+        time: next.date,
+        edit: person.birthdayCalendar === 'lunar'
+          ? { canEdit: false, lunar: true }
+          : {
+            table: person.source === 'member' ? 'family_members' : 'relatives',
+            id: person.id, field: 'birthday', kind: 'birthday',
+            inputType: 'date', value: person.birthday,
+            canEdit: person.source === 'relative' || isAdmin()
+          }
       });
     });
 
@@ -486,7 +509,7 @@
       if (!plan) return;
       plan.pendingShots.forEach(function (shot) {
         const diff = daysUntil(shot.dueOn);
-        if (diff == null || diff > 30) return;
+        if (diff == null || diff > 30 || diff < -30) return;
         addItem({
           id: 'health-shot-' + child.id + '-' + shot.title + '-' + (shot.dose || ''),
           type: 'health',
@@ -500,7 +523,7 @@
       });
       plan.pendingCheckups.forEach(function (checkup) {
         const diff = daysUntil(checkup.dueOn);
-        if (diff == null || diff > 30) return;
+        if (diff == null || diff > 30 || diff < -30) return;
         addItem({
           id: 'health-checkup-' + child.id + '-' + checkup.title,
           type: 'health',
@@ -544,22 +567,6 @@
     }).join('');
   }
 
-  function filterCounts() {
-    const counts = { all: state.items.length, note: 0, asset: 0, birthday: 0, health: 0 };
-    state.items.forEach(function (item) { if (counts[item.type] != null) counts[item.type] += 1; });
-    return counts;
-  }
-
-  function filtersHTML() {
-    const counts = filterCounts();
-    const tabs = [
-      ['all', '全部'], ['note', '记事'], ['asset', '到期'], ['birthday', '生日'], ['health', '疫苗儿保']
-    ];
-    return tabs.map(function (tab) {
-      return '<button class="filter ' + (state.filter === tab[0] ? 'is-active' : '') + '" type="button" data-filter="' + tab[0] + '">' + tab[1] + '<b>' + counts[tab[0]] + '</b></button>';
-    }).join('');
-  }
-
   function groupLabel(item) {
     if (item.diff < 0) return '已逾期';
     if (item.diff === 0) return '今天';
@@ -575,6 +582,15 @@
   }
 
   function itemHTML(item) {
+    const canEdit = !!(item.edit && item.edit.canEdit);
+    const lunarHint = item.edit && item.edit.lunar ? '农历生日请在完整应用修改' : '';
+    const detail = item.detail || lunarHint;
+    const bottom = (detail || canEdit)
+      ? '<div class="item-bottom">' +
+          (detail ? '<span class="item-note">' + esc(detail) + '</span>' : '<span></span>') +
+          (canEdit ? '<button class="item-edit" type="button" data-edit-id="' + esc(item.id) + '">改时间</button>' : '') +
+        '</div>'
+      : '';
     return '<article class="item is-' + item.status + '">' +
       '<span class="item-bar"></span>' +
       '<div class="item-body">' +
@@ -584,13 +600,13 @@
         '</div>' +
         '<div class="item-title">' + esc(item.title) + '</div>' +
         '<div class="item-meta"><span>' + esc(item.meta || '') + '</span></div>' +
-        (item.detail ? '<div class="item-note">' + esc(item.detail) + '</div>' : '') +
+        bottom +
       '</div>' +
     '</article>';
   }
 
   function listHTML() {
-    const items = state.items.filter(function (item) { return state.filter === 'all' || item.type === state.filter; });
+    const items = state.items;
     if (!items.length) {
       return '<div class="empty"><strong>这段时间没有提醒</strong><span>逾期与近期 60 天内的提醒会显示在这里。</span></div>';
     }
@@ -607,45 +623,6 @@
     return html;
   }
 
-  function pushPanelHTML() {
-    const admin = state.access && (state.access.role === 'owner' || state.access.role === 'admin');
-    const bound = state.bindings.filter(function (b) { return b.enabled !== false && b.send_key; }).length;
-    const head = '<div class="push-head"><div><strong>微信推送</strong><small>定时任务每 15 分钟检查；免费版每个 SendKey 每天 5 条</small></div>' +
-      '<span class="push-badge ' + (bound ? '' : 'is-off') + '">' + (bound ? bound + ' 人已绑定' : '未配置') + '</span></div>';
-
-    if (!admin) {
-      const publicHead = '<div class="push-head"><div><strong>微信推送</strong><small>定时任务每 15 分钟检查；免费版每个 SendKey 每天 5 条</small></div>' +
-        '<span class="push-badge is-off">管理员配置</span></div>';
-      return '<section class="push-panel">' + publicHead +
-        '<div class="push-body"><p class="push-hint">微信推送由家庭管理员配置；已绑定的成员会收到生日、资料到期、疫苗儿保提醒。</p>' +
-        '<p class="push-note">记事本提醒只发给创建者；生日、到期、疫苗儿保发给所有已绑定成员。</p></div></section>';
-    }
-
-    const bindingByMember = {};
-    state.bindings.forEach(function (b) { bindingByMember[b.member_id] = b; });
-    const rows = state.members.filter(function (m) { return m.inHousehold; }).map(function (m) {
-      const b = bindingByMember[m.id];
-      return '<div class="push-member">' +
-        '<span class="push-avatar" style="--a:' + esc(m.soft) + ';--c:' + esc(m.color) + '">' + esc(m.initial) + '</span>' +
-        '<div class="push-member-copy"><strong>' + esc(m.name) + '</strong>' +
-          '<input class="push-key" type="text" autocomplete="off" spellcheck="false" data-push-member="' + esc(m.id) + '" placeholder="SCT...（留空表示不推送）" value="' + esc(b ? b.send_key : '') + '" />' +
-        '</div>' +
-        '<label class="push-toggle"><input type="checkbox" data-push-enabled="' + esc(m.id) + '"' + (b && b.enabled === false ? '' : ' checked') + ' />开启</label>' +
-      '</div>';
-    }).join('');
-
-    return '<section class="push-panel">' + head +
-      '<div class="push-body">' +
-        '<p class="push-hint">在 sct.ftqq.com 用本人微信扫码登录，复制 SendKey 填到对应成员；点保存后，定时任务会按这个微信推送。</p>' +
-        (rows || '<p class="push-hint">还没有可绑定的家庭成员。</p>') +
-        '<div class="push-actions">' +
-          '<button class="push-btn is-primary" type="button" data-push-save>保存全部</button>' +
-          '<button class="push-btn" type="button" data-push-test>测试我的微信</button>' +
-        '</div>' +
-        '<p class="push-note">超过当天 5 条时，第 5 条会改成「维护提醒」，列出剩余项；一台失败不影响其他人。</p>' +
-      '</div></section>';
-  }
-
   function render() {
     if (!state.access) return;
     $('#familyName').textContent = (state.access.families && state.access.families.name) || '家庭提醒';
@@ -653,9 +630,7 @@
     $('#todayText').textContent = (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · ' + weekdayText(now);
     $('#lastUpdated').textContent = state.lastUpdated ? '更新于 ' + formatClock(state.lastUpdated.toISOString()) : '';
     $('#summary').innerHTML = summaryHTML();
-    $('#filters').innerHTML = filtersHTML();
     $('#list').innerHTML = listHTML();
-    $('#pushPanel').innerHTML = pushPanelHTML();
   }
 
   /* ---------- 数据加载 ---------- */
@@ -690,19 +665,17 @@
     const results = await Promise.all([
       state.client.from('family_members').select('*').eq('family_id', familyId).order('sort_order'),
       state.client.from('notes').select('*').eq('family_id', familyId),
-      state.client.from('assets').select('id,title,expires_on,owner_member_id,asset_type').eq('family_id', familyId).not('expires_on', 'is', null),
+      state.client.from('assets').select('id,title,expires_on,owner_member_id,asset_type,created_by').eq('family_id', familyId).not('expires_on', 'is', null),
       state.client.from('relatives').select('*').eq('family_id', familyId),
       state.client.from('child_health_events').select('*').eq('family_id', familyId),
-      state.client.from('child_health_dismissals').select('*').eq('family_id', familyId),
-      state.client.from('push_bindings').select('member_id,send_key,enabled').eq('family_id', familyId)
+      state.client.from('child_health_dismissals').select('*').eq('family_id', familyId)
     ]);
 
-    const [membersRes, notesRes, assetsRes, relativesRes, healthRes, dismissRes, bindingsRes] = results;
+    const [membersRes, notesRes, assetsRes, relativesRes, healthRes, dismissRes] = results;
     const fatal = [membersRes, notesRes, assetsRes, relativesRes].find(function (r) { return r.error; });
     if (fatal) throw fatal.error;
 
     state.members = (membersRes.data || []).map(mapMember);
-    state.currentMemberId = (state.members.find(function (m) { return m.linkedUserId === state.user.id; }) || {}).id || null;
     state.notes = (notesRes.data || []).map(mapNote);
     state.assets = assetsRes.data || [];
     state.relatives = (relativesRes.data || []).map(function (r) {
@@ -717,9 +690,6 @@
     state.dismissals = (dismissRes.error ? [] : (dismissRes.data || [])).map(function (r) {
       return { memberId: r.member_id, kind: r.kind, title: r.title, dose: r.dose == null ? null : Number(r.dose) };
     });
-    state.bindings = (bindingsRes.error ? [] : (bindingsRes.data || [])).map(function (r) {
-      return { member_id: r.member_id, send_key: r.send_key || '', enabled: r.enabled !== false };
-    });
 
     buildItems();
     state.lastUpdated = new Date();
@@ -729,71 +699,63 @@
     }
   }
 
-  /* ---------- 微信推送 ---------- */
+  /* ---------- 编辑 ---------- */
 
-  async function savePushSettings() {
-    const inputs = $$('[data-push-member]');
-    const ops = [];
-    for (const input of inputs) {
-      const memberId = input.getAttribute('data-push-member');
-      const key = input.value.trim();
-      const toggle = $('[data-push-enabled="' + memberId + '"]');
-      const enabled = toggle ? toggle.checked : true;
-      if (!key) { ops.push({ type: 'delete', memberId }); continue; }
-      if (!/^SCT[0-9A-Za-z]+$/.test(key)) {
-        toast('SendKey 格式不对，应以 SCT 开头', true);
-        input.focus();
-        return;
-      }
-      ops.push({ type: 'save', memberId, key, enabled });
+  function openEditor(itemId) {
+    const item = state.items.find(function (x) { return x.id === itemId; });
+    if (!item || !item.edit || !item.edit.canEdit) return;
+    const edit = item.edit;
+    state.editing = edit;
+    const titles = { note: '调整提醒时间', asset: '修改到期日', birthday: '修改生日' };
+    const labels = { note: '提醒时间', asset: '到期日', birthday: '生日' };
+    const hints = {
+      note: '保存后会按当前的重复 / 提前规则重新计算下一次提醒。',
+      asset: '到期日会用于资料到期提醒和列表排序。',
+      birthday: '保存后会按新的生日重新计算下一次提醒。'
+    };
+    $('#editorTitle').textContent = titles[edit.kind] || '调整时间';
+    $('#editorLabel').textContent = labels[edit.kind] || '时间';
+    $('#editorHint').textContent = hints[edit.kind] || '';
+    const input = $('#editorInput');
+    input.type = edit.inputType || 'date';
+    input.value = edit.value || '';
+    $('#editor').hidden = false;
+    setTimeout(function () { input.focus(); }, 40);
+  }
+
+  function closeEditor() {
+    state.editing = null;
+    $('#editor').hidden = true;
+    $('#editorInput').value = '';
+  }
+
+  async function saveEditor() {
+    const edit = state.editing;
+    if (!edit) return;
+    const value = $('#editorInput').value;
+    if (!value) { toast('请选择时间'); return; }
+    let payload;
+    if (edit.kind === 'note') {
+      const selected = new Date(value);
+      if (isNaN(selected.getTime())) { toast('时间格式不对'); return; }
+      selected.setDate(selected.getDate() - (Number(edit.offset) || 0));
+      payload = { remind_at: selected.toISOString() };
+    } else {
+      payload = {};
+      payload[edit.field] = value;
     }
-    const btn = $('[data-push-save]');
-    if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+    const btn = $('#editorSave');
+    btn.disabled = true; btn.textContent = '保存中…';
     try {
-      for (const op of ops) {
-        if (op.type === 'save') {
-          const result = await state.client.from('push_bindings').upsert({
-            family_id: state.access.family_id,
-            member_id: op.memberId,
-            provider: 'serverchan',
-            send_key: op.key,
-            enabled: op.enabled
-          }, { onConflict: 'family_id,member_id,provider' });
-          if (result.error) throw result.error;
-        } else {
-          const result = await state.client.from('push_bindings').delete()
-            .eq('family_id', state.access.family_id).eq('member_id', op.memberId).eq('provider', 'serverchan');
-          if (result.error) throw result.error;
-        }
-      }
-      toast('推送配置已保存');
+      const result = await state.client.from(edit.table).update(payload).eq('id', edit.id);
+      if (result.error) throw result.error;
+      closeEditor();
+      toast('已更新');
       await loadData();
     } catch (err) {
       toast(friendlyError(err), true);
-      if (btn) { btn.disabled = false; btn.textContent = '保存全部'; }
-    }
-  }
-
-  async function testPush() {
-    const btn = $('[data-push-test]');
-    if (btn) { btn.disabled = true; btn.textContent = '发送中…'; }
-    try {
-      const result = await state.client.functions.invoke('push-test', { body: { content: '来自提醒看板的测试消息' } });
-      let message = result.error && result.error.message;
-      try {
-        const detail = result.error && result.error.context;
-        if (detail && typeof detail.json === 'function') {
-          const body = await detail.json();
-          if (body && body.error) message = body.error;
-        }
-      } catch (err) { /* noop */ }
-      if (result.data && result.data.error) message = result.data.error;
-      if (result.error || message) throw new Error(message || '推送测试失败');
-      toast('测试消息已发送，请查看微信');
-    } catch (err) {
-      toast(friendlyError(err), true);
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = '测试我的微信'; }
+      btn.disabled = false; btn.textContent = '保存';
     }
   }
 
@@ -805,9 +767,7 @@
     if (/Email not confirmed/i.test(message)) return '邮箱还没验证';
     if (/rate limit|too many/i.test(message)) return '尝试太频繁，请稍后再试';
     if (/Failed to fetch|NetworkError|Load failed/i.test(message)) return '网络连接失败，请检查网络后重试';
-    if (/PUSH_PROVIDER_NOT_CONFIGURED/i.test(message)) return '还没配置推送：请先填写并保存 SendKey';
-    if (/SERVERCHAN_SEND_FAILED/i.test(message)) return 'Server酱推送失败：' + message.replace(/^SERVERCHAN_SEND_FAILED:\s*/, '');
-    if (/SERVERCHAN_KEY_INVALID/i.test(message)) return 'SendKey 格式不对，应以 SCT 开头';
+    if (/row-level security|permission denied|new row violates/i.test(message)) return '没有权限修改这一项';
     if (/Could not find the table|schema cache/i.test(message)) return '数据库还没更新，请先执行 schema.sql';
     return message;
   }
@@ -885,17 +845,16 @@
         .finally(function () { $('#refreshBtn').textContent = '↻'; });
     });
 
-    $('#filters').addEventListener('click', function (event) {
-      const tab = event.target.closest('[data-filter]');
-      if (!tab) return;
-      state.filter = tab.getAttribute('data-filter');
-      $('#filters').innerHTML = filtersHTML();
-      $('#list').innerHTML = listHTML();
+    $('#list').addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-edit-id]');
+      if (btn) openEditor(btn.getAttribute('data-edit-id'));
     });
 
-    $('#pushPanel').addEventListener('click', function (event) {
-      if (event.target.closest('[data-push-save]')) { savePushSettings(); return; }
-      if (event.target.closest('[data-push-test]')) { testPush(); }
+    $('#editorClose').addEventListener('click', closeEditor);
+    $('#editorCancel').addEventListener('click', closeEditor);
+    $('#editorSave').addEventListener('click', saveEditor);
+    $('#editor').addEventListener('click', function (event) {
+      if (event.target === this) closeEditor();
     });
 
     document.addEventListener('visibilitychange', function () {
@@ -932,7 +891,6 @@
     };
     state.user = { id: 'demo-user' };
     state.access = { family_id: 'demo-family', role: 'owner', families: { id: 'demo-family', name: '演示家庭' } };
-    state.currentMemberId = 'demo-me';
     state.members = [
       { id: 'demo-me', name: '林序', relation: '我', initial: '序', color: '#36624F', soft: '#DCE9DF', birthday: birthdayIn(130, 1992), birthdayCalendar: 'gregorian', birthdayIsLeap: false, isChild: false, inHousehold: true, linkedUserId: 'demo-user' },
       { id: 'demo-child', name: '周小满', relation: '女儿', initial: '满', color: '#A96547', soft: '#F5E6DB', birthday: '2024-12-01', birthdayCalendar: 'gregorian', birthdayIsLeap: false, isChild: true, inHousehold: true, linkedUserId: null },
@@ -953,10 +911,6 @@
     ];
     state.healthEvents = health;
     state.dismissals = [];
-    state.bindings = [
-      { member_id: 'demo-me', send_key: 'SCTDEMO000000000000000000000000000', enabled: true },
-      { member_id: 'demo-mom', send_key: 'SCTDEMO111111111111111111111111111', enabled: true }
-    ];
     buildItems();
     state.lastUpdated = new Date();
     $('#login').hidden = true;

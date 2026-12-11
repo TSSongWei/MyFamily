@@ -222,6 +222,18 @@ p, h1, h2, h3 { margin: 0; }
 .section-count { color: var(--faint); font-size: 9px; }
 .section-chevron { color: var(--faint); font-size: 12px; line-height: 1; transition: transform 0.2s; }
 .board-section[open] .section-head { margin-bottom: 8px; }
+.board-section[data-section="growth"] > .section-head,
+.board-section[data-section="assets"] > .section-head,
+.board-section[data-section="birthdays"] > .section-head {
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px -26px rgba(31, 41, 34, 0.35);
+}
+.board-section[data-section="growth"] > .section-head h2,
+.board-section[data-section="assets"] > .section-head h2,
+.board-section[data-section="birthdays"] > .section-head h2 { font-size: 18px; }
 .board-section[open] .section-chevron { transform: rotate(180deg); }
 .section-head:focus-visible { outline: 2px solid var(--green-2); outline-offset: 3px; border-radius: 8px; }
 .board-section .list { margin-top: 0; }
@@ -493,12 +505,12 @@ p, h1, h2, h3 { margin: 0; }
   position: absolute;
   right: -20px;
   bottom: -20px;
-  width: 196px;
-  height: 196px;
+  width: 220px;
+  height: 220px;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 100% 100%, #fffdf8 0 42%, rgba(255, 252, 246, 0.96) 58%, rgba(255, 252, 246, 0.72) 72%, rgba(255, 252, 246, 0) 78%);
-  filter: drop-shadow(0 22px 34px rgba(31, 41, 34, 0.12));
+    radial-gradient(circle at 100% 100%, rgba(255, 253, 248, 0.98) 0 24%, rgba(255, 252, 246, 0.72) 46%, rgba(255, 252, 246, 0) 70%);
+  filter: blur(1px);
   opacity: 0;
   pointer-events: none;
   transform: scale(0.62);
@@ -526,8 +538,8 @@ p, h1, h2, h3 { margin: 0; }
 .fab-menu.is-open .fab { transform: rotate(45deg); }
 .fab-action {
   position: absolute;
-  right: 64px;
-  bottom: 4px;
+  right: 16px;
+  bottom: 66px;
   z-index: 1;
   display: inline-flex;
   height: 42px;
@@ -545,21 +557,22 @@ p, h1, h2, h3 { margin: 0; }
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  transform: translate(10px, 10px) scale(0.86);
+  transform-origin: 100% 100%;
+  transform: translate(6px, 10px) scale(0.86);
   transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1.2, 0.36, 1);
 }
-.fab-action[data-fab="birthday"] { right: 2px; bottom: 66px; }
+.fab-action[data-fab="birthday"] { right: 16px; bottom: 122px; }
 .fab-menu.is-open .fab-action { opacity: 1; pointer-events: auto; transform: translate(0, 0) scale(1); }
 .fab-menu.is-open .fab-action[data-fab="birthday"] { transition-delay: 0.05s; }
 .fab-action-glyph {
   display: grid;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   flex: none;
   place-items: center;
   border-radius: 50%;
   color: var(--green-2);
-  background: linear-gradient(145deg, var(--green-soft), #f4f8f5);
+  background: rgba(36, 72, 58, 0.07);
   font-family: var(--font-serif);
   font-size: 12px;
   line-height: 1;

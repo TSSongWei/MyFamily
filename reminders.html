@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F1E9" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="description" content="家序提醒看板：提醒、到期、生日、疫苗儿保，一页看完。" />
+  <title>家序 · 提醒看板</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/reminders.css" />
+</head>
+<body>
+  <div id="login" class="auth-wrap" hidden>
+    <section class="auth-card">
+      <div class="auth-brand">
+        <span class="auth-mark" aria-hidden="true">家</span>
+        <span><strong>家序</strong><small>REMINDER BOARD</small></span>
+      </div>
+      <p class="auth-lede">用家序账号登录一次，之后把本页收藏到手机桌面，打开就能看提醒。</p>
+      <form id="loginForm" class="auth-form" novalidate>
+        <label>手机号或邮箱<input id="loginEmail" type="text" inputmode="email" autocomplete="username" placeholder="例如：13800138000" required /></label>
+        <label>密码<span class="auth-pass"><input id="loginPassword" type="password" autocomplete="current-password" placeholder="至少 6 位" required /><button type="button" id="togglePassword" class="auth-eye">显示</button></span></label>
+        <button class="auth-submit" type="submit">登录</button>
+        <p id="loginMsg" class="auth-msg" role="status"></p>
+      </form>
+      <p class="auth-foot">资料只保存在你们家的 Supabase 项目中；本页只读，不会修改提醒内容。</p>
+    </section>
+  </div>
+
+  <div id="board" class="board" hidden>
+    <header class="board-head">
+      <div class="board-head-top">
+        <a class="board-brand" href="./" aria-label="打开家序">
+          <span class="brand-mark" aria-hidden="true">家</span>
+          <span class="brand-copy"><strong>家序</strong><small>提醒看板</small></span>
+        </a>
+        <div class="board-actions">
+          <button id="refreshBtn" class="head-btn" type="button" aria-label="刷新">↻</button>
+          <button id="logoutBtn" class="head-btn" type="button" aria-label="退出登录">退出</button>
+        </div>
+      </div>
+      <div class="board-head-main">
+        <div>
+          <p id="todayText" class="today-text"></p>
+          <h1 id="familyName" class="family-name">家庭提醒</h1>
+        </div>
+        <span id="lastUpdated" class="updated"></span>
+      </div>
+    </header>
+
+    <main class="board-main">
+      <section id="summary" class="summary" aria-label="提醒概览"></section>
+      <nav id="filters" class="filters" aria-label="筛选"></nav>
+      <section id="list" class="list" aria-live="polite"></section>
+      <p class="list-note">看板显示已逾期和近期 60 天内的提醒；更远的提醒请打开完整应用查看。</p>
+      <section id="pushPanel" class="push-panel"></section>
+      <footer class="board-foot">
+        <a class="foot-link" href="./">打开完整家序应用 →</a>
+        <span>提醒推送由 Server酱 定时任务发送</span>
+      </footer>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="assets/vendor/supabase-js.js"></script>
+  <script src="assets/vendor/solarlunar.min.js"></script>
+  <script src="assets/lunar.js"></script>
+  <script src="assets/reminders.js"></script>
+</body>
+</html>

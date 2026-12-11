@@ -9,6 +9,7 @@ ENV_ID="${1:-anonymous-grouse-d7exbat4c6a3c08}"
 rm -rf dist
 mkdir -p dist/supabase/client
 cp index.html dist/
+cp reminders.html dist/
 cp -r assets dist/
 cp supabase/client/vault-core.js dist/supabase/client/
 

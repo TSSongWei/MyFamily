@@ -233,6 +233,27 @@ p, h1, h2, h3 { margin: 0; }
   text-align: center;
 }
 
+/* ---------- 全部汇总 ---------- */
+
+.summary-hint { margin: 0 2px 8px; color: var(--faint); font-size: 9px; line-height: 1.6; }
+.summary-list { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 10px 26px -26px rgba(31, 41, 34, 0.35); }
+.summary-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-bottom: 1px solid rgba(37, 54, 43, 0.06);
+}
+.summary-row:last-child { border-bottom: 0; }
+.summary-kind { font-size: 8px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
+.summary-main { display: flex; min-width: 0; flex-direction: column; gap: 1px; }
+.summary-main strong { overflow: hidden; font-size: 11px; font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.summary-main small { color: var(--faint); font-size: 8.5px; line-height: 1.4; }
+.summary-time.is-overdue { color: var(--red); }
+.summary-time.is-today { color: var(--accent-deep); }
+.summary-row .item-edit { font-size: 8.5px; padding: 2px 6px; }
+
 /* ---------- 列表 ---------- */
 
 .list { display: grid; gap: 7px; margin-top: 10px; }

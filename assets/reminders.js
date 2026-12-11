@@ -603,6 +603,17 @@
     return items.map(itemHTML).join('');
   }
 
+  function summaryRowHTML(item) {
+    const canEdit = !!(item.edit && item.edit.canEdit);
+    const timeClass = item.diff < 0 ? 'is-overdue' : (item.diff === 0 ? 'is-today' : '');
+    const timeText = '<span class="summary-time ' + timeClass + '">' + esc(relativeText(item.diff)) + '</span> · ' + esc(formatMonthDay(item.time || item.date));
+    return '<div class="summary-row is-' + item.status + '">' +
+      '<span class="summary-kind kind-' + item.type + '">' + esc(item.kind) + '</span>' +
+      '<span class="summary-main"><strong>' + esc(item.title) + '</strong><small>' + timeText + '</small></span>' +
+      (canEdit ? '<button class="item-edit" type="button" data-edit-id="' + esc(item.id) + '">改时间</button>' : '') +
+    '</div>';
+  }
+
   function renderSections() {
     const growth = state.items.filter(function (item) { return item.type === 'note' || item.type === 'health'; });
     const assets = state.items.filter(function (item) { return item.type === 'asset'; });
@@ -613,6 +624,15 @@
     $('#growthCount').textContent = growth.length + ' 项';
     $('#assetsCount').textContent = assets.length + ' 项';
     $('#birthdaysCount').textContent = birthdays.length + ' 项';
+
+    const overdue = state.items.filter(function (item) { return item.diff < 0; }).length;
+    $('#summaryHint').textContent = state.items.length
+      ? '共 ' + state.items.length + ' 条提醒，其中 ' + overdue + ' 条已逾期；点「改时间」可直接修改。'
+      : '暂无提醒。';
+    $('#listSummary').innerHTML = state.items.length
+      ? state.items.map(summaryRowHTML).join('')
+      : '<div class="section-empty">暂无提醒</div>';
+    $('#summaryCount').textContent = state.items.length + ' 项';
   }
 
   function setBoardMessage(text, isError) {

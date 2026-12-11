@@ -175,8 +175,6 @@ p, h1, h2, h3 { margin: 0; }
   font-size: 11px;
 }
 .head-btn:active { background: var(--surface); }
-.head-btn.is-upload { border-color: var(--green); color: #f8f4ea; background: var(--green); font-weight: 600; }
-.head-btn.is-upload:active { background: var(--green-2); }
 .board-head-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 12px; }
 .today-text { color: var(--accent-deep); font-size: 9px; font-weight: 650; letter-spacing: 0.12em; }
 .family-name { margin-top: 3px; font-family: var(--font-serif); font-size: 27px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
@@ -352,6 +350,8 @@ p, h1, h2, h3 { margin: 0; }
 .empty strong { color: var(--ink-2); font-size: 13px; }
 .empty span { font-size: 10px; }
 .list-note { margin: 11px 2px 0; color: var(--faint); font-size: 8.5px; line-height: 1.6; }
+.upload-note { margin: 8px 2px 0; color: var(--faint); font-size: 9.5px; line-height: 1.7; text-align: center; }
+.upload-note a { color: var(--green-2); font-weight: 600; }
 
 /* ---------- 右滑操作 / 置顶 ---------- */
 

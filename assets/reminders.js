@@ -443,7 +443,8 @@
           edit: {
             table: 'notes', id: note.id, field: 'remind_at', kind: 'note', offset: next.offset,
             inputType: 'datetime-local', value: next.at, canEdit: isAdmin() || note.createdBy === state.user.id
-          }
+          },
+          handle: { kind: 'note', id: note.id, canHandle: isAdmin() || note.createdBy === state.user.id }
         });
         return;
       }
@@ -467,7 +468,8 @@
             edit: {
               table: 'notes', id: note.id, field: 'remind_at', kind: 'note', offset: 0,
               inputType: 'datetime-local', value: note.remind, canEdit: isAdmin() || note.createdBy === state.user.id
-            }
+            },
+            handle: { kind: 'note', id: note.id, canHandle: isAdmin() || note.createdBy === state.user.id }
           });
         }
       }
@@ -491,7 +493,8 @@
         edit: {
           table: 'assets', id: asset.id, field: 'expires_on', kind: 'asset',
           inputType: 'date', value: asset.expires_on, canEdit: isAdmin() || asset.created_by === state.user.id
-        }
+        },
+        handle: { kind: 'asset', id: asset.id, canHandle: isAdmin() || asset.created_by === state.user.id }
       });
     });
 
@@ -549,7 +552,11 @@
           meta: '疫苗接种' + (shot.optional ? ' · 自费' : '') + (shot.note ? ' · ' + shot.note : ''),
           detail: '按国家免疫规划 / 广东省方案推算',
           date: shot.dueOn + 'T09:00',
-          time: shot.dueOn
+          time: shot.dueOn,
+          handle: {
+            kind: 'health', healthKind: 'vaccine', memberId: child.id,
+            title: shot.title, dose: shot.dose == null ? null : shot.dose, canHandle: true
+          }
         });
       });
       plan.pendingCheckups.forEach(function (checkup) {
@@ -563,7 +570,11 @@
           meta: '儿保体检' + (checkup.items ? ' · ' + checkup.items : ''),
           detail: '按 0–6 岁儿童健康管理时间表推算',
           date: checkup.dueOn + 'T09:00',
-          time: checkup.dueOn
+          time: checkup.dueOn,
+          handle: {
+            kind: 'health', healthKind: 'checkup', memberId: child.id,
+            title: checkup.title, dose: null, canHandle: true
+          }
         });
       });
     });
@@ -616,10 +627,14 @@
 
   function swipeWrapHTML(item, inner) {
     const pinLabel = item.pinned ? '取消置顶' : '置顶';
-    return '<div class="swipe" data-swipe-id="' + esc(item.id) + '" data-swipe-key="' + esc(itemHiddenKey(item)) + '">' +
+    const canHandle = item.diff < 0 && item.handle && item.handle.canHandle;
+    const width = canHandle ? 128 : 64;
+    const doneBtn = canHandle
+      ? '<button class="swipe-btn is-done" type="button" data-swipe-handle>已处理</button>'
+      : '';
+    return '<div class="swipe" data-swipe-id="' + esc(item.id) + '" data-swipe-key="' + esc(itemHiddenKey(item)) + '" data-swipe-width="' + width + '">' +
       '<div class="swipe-actions">' +
-        '<button class="swipe-btn is-pin" type="button" data-swipe-pin>' + pinLabel + '</button>' +
-        '<button class="swipe-btn is-delete" type="button" data-swipe-delete>删除</button>' +
+        '<button class="swipe-btn is-pin" type="button" data-swipe-pin>' + pinLabel + '</button>' + doneBtn +
       '</div>' +
       '<div class="swipe-content">' + inner + '</div>' +
     '</div>';
@@ -1035,6 +1050,41 @@
     toast(pinned.has(id) ? '已置顶' : '已取消置顶');
   }
 
+  async function handleItem(itemId) {
+    const item = state.items.find(function (x) { return x.id === itemId; });
+    if (!item || !item.handle || !item.handle.canHandle || item.diff >= 0) return;
+    const h = item.handle;
+    try {
+      if (h.kind === 'health') {
+        const result = await state.client.from('child_health_events').insert({
+          family_id: state.access.family_id,
+          member_id: h.memberId,
+          kind: h.healthKind,
+          title: h.title,
+          dose: h.dose,
+          given_on: isoFromDate(new Date()),
+          note: '看板标记已处理',
+          created_by: state.user.id
+        });
+        if (result.error) throw result.error;
+      } else if (h.kind === 'note') {
+        const result = await state.client.from('notes').update({
+          remind_at: null,
+          remind_repeat: 'none',
+          remind_until: null
+        }).eq('id', h.id);
+        if (result.error) throw result.error;
+      } else if (h.kind === 'asset') {
+        const result = await state.client.from('assets').update({ expires_on: null }).eq('id', h.id);
+        if (result.error) throw result.error;
+      }
+      toast('已标记为已处理');
+      await loadData();
+    } catch (err) {
+      toast(friendlyError(err), true);
+    }
+  }
+
   function hideItem(key) {
     if (!key) return;
     const hidden = readHidden();
@@ -1080,6 +1130,7 @@
     swipeState = {
       wrap: wrap,
       content: wrap.querySelector('.swipe-content'),
+      width: Number(wrap.getAttribute('data-swipe-width')) || 128,
       x: touch.clientX,
       y: touch.clientY,
       dx: 0,
@@ -1098,8 +1149,8 @@
       swipeState.horizontal = true;
       swipeState.wrap.classList.add('is-dragging');
       if (event.cancelable) event.preventDefault();
-      const base = swipeState.opened ? 128 : 0;
-      const move = Math.max(0, Math.min(128, base + dx));
+      const base = swipeState.opened ? swipeState.width : 0;
+      const move = Math.max(0, Math.min(swipeState.width, base + dx));
       swipeState.content.style.transition = 'none';
       swipeState.content.style.transform = 'translateX(' + move + 'px)';
     }
@@ -1112,15 +1163,16 @@
     const opened = swipeState.opened;
     const dx = swipeState.dx;
     const horizontal = swipeState.horizontal;
+    const width = swipeState.width;
     wrap.classList.remove('is-dragging');
     if (horizontal) ignoreClickUntil = Date.now() + 200;
-    const final = Math.max(0, Math.min(128, (opened ? 128 : 0) + dx));
-    const shouldOpen = horizontal ? final > 60 : opened;
+    const final = Math.max(0, Math.min(width, (opened ? width : 0) + dx));
+    const shouldOpen = horizontal ? final > width * 0.45 : opened;
     closeOtherSwipes(wrap);
     wrap.classList.toggle('is-open', shouldOpen);
     if (content) {
       content.style.transition = 'transform 0.2s ease';
-      content.style.transform = 'translateX(' + (shouldOpen ? 128 : 0) + 'px)';
+      content.style.transform = 'translateX(' + (shouldOpen ? width : 0) + 'px)';
     }
     swipeState = null;
   }
@@ -1168,6 +1220,8 @@
     $('#board').addEventListener('click', function (event) {
       const pinBtn = event.target.closest('[data-swipe-pin]');
       if (pinBtn) { setPinned(pinBtn.closest('.swipe').getAttribute('data-swipe-id')); return; }
+      const doneBtn = event.target.closest('[data-swipe-handle]');
+      if (doneBtn) { handleItem(doneBtn.closest('.swipe').getAttribute('data-swipe-id')); return; }
       const delBtn = event.target.closest('[data-swipe-delete]');
       if (delBtn) { hideItem(delBtn.closest('.swipe').getAttribute('data-swipe-key')); return; }
       if (Date.now() < ignoreClickUntil) { ignoreClickUntil = 0; return; }

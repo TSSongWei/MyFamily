@@ -21,7 +21,6 @@
   const FAMILY_KEY = 'fv_active_family';
   const DAY = 86400000;
   const PIN_KEY = 'fv_board_pinned_v1';
-  const HIDDEN_KEY = 'fv_board_hidden_v1';
 
   let swipeState = null;
   let ignoreClickUntil = 0;
@@ -51,21 +50,6 @@
 
   function writePinned(pinned) {
     try { localStorage.setItem(PIN_KEY, JSON.stringify(Array.from(pinned))); } catch (err) { /* noop */ }
-  }
-
-  function readHidden() {
-    try {
-      const value = JSON.parse(localStorage.getItem(HIDDEN_KEY) || '{}');
-      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-    } catch (err) { return {}; }
-  }
-
-  function writeHidden(hidden) {
-    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden)); } catch (err) { /* noop */ }
-  }
-
-  function itemHiddenKey(item) {
-    return item.id + '@' + (item.date || '');
   }
 
   function isAdmin() {
@@ -429,7 +413,6 @@
       const creatorHint = creator && state.user && creator.linkedUserId !== state.user.id ? ' · 仅' + creator.name + '收到推送' : '';
       const next = noteNextRemind(note);
       if (next) {
-        if (next.at.slice(0, 10) > isoFromDate(new Date(now.getTime() + 60 * DAY))) return;
         addItem({
           id: 'note-' + note.id,
           type: 'note',
@@ -443,7 +426,8 @@
           edit: {
             table: 'notes', id: note.id, field: 'remind_at', kind: 'note', offset: next.offset,
             inputType: 'datetime-local', value: next.at, canEdit: isAdmin() || note.createdBy === state.user.id
-          }
+          },
+          delete: { kind: 'note', id: note.id, can: isAdmin() || note.createdBy === state.user.id }
         });
         return;
       }
@@ -453,7 +437,7 @@
         if (isNaN(base.getTime())) return;
         const baseIso = isoFromDate(base);
         const diff = daysUntil(baseIso);
-        if ((diff < 0 && diff >= -30) || (diff === 0 && base < now)) {
+        if (diff < 0 || (diff === 0 && base < now)) {
           addItem({
             id: 'note-' + note.id,
             type: 'note',
@@ -467,7 +451,8 @@
             edit: {
               table: 'notes', id: note.id, field: 'remind_at', kind: 'note', offset: 0,
               inputType: 'datetime-local', value: note.remind, canEdit: isAdmin() || note.createdBy === state.user.id
-            }
+            },
+            delete: { kind: 'note', id: note.id, can: isAdmin() || note.createdBy === state.user.id }
           });
         }
       }
@@ -478,7 +463,6 @@
       if (!asset.expires_on) return;
       const diff = daysUntil(asset.expires_on);
       if (diff == null) return;
-      if (diff > 90) return;
       addItem({
         id: 'asset-' + asset.id,
         type: 'asset',
@@ -491,7 +475,8 @@
         edit: {
           table: 'assets', id: asset.id, field: 'expires_on', kind: 'asset',
           inputType: 'date', value: asset.expires_on, canEdit: isAdmin() || asset.created_by === state.user.id
-        }
+        },
+        delete: { kind: 'asset', id: asset.id, can: isAdmin() || asset.created_by === state.user.id }
       });
     });
 
@@ -540,7 +525,7 @@
       if (!plan) return;
       plan.pendingShots.forEach(function (shot) {
         const diff = daysUntil(shot.dueOn);
-        if (diff == null || diff > 30 || diff < -30) return;
+        if (diff == null) return;
         addItem({
           id: 'health-shot-' + child.id + '-' + shot.title + '-' + (shot.dose || ''),
           type: 'health',
@@ -549,12 +534,16 @@
           meta: '疫苗接种' + (shot.optional ? ' · 自费' : '') + (shot.note ? ' · ' + shot.note : ''),
           detail: '按国家免疫规划 / 广东省方案推算',
           date: shot.dueOn + 'T09:00',
-          time: shot.dueOn
+          time: shot.dueOn,
+          delete: {
+            kind: 'health', healthKind: 'vaccine', memberId: child.id,
+            title: shot.title, dose: shot.dose == null ? null : shot.dose, can: true
+          }
         });
       });
       plan.pendingCheckups.forEach(function (checkup) {
         const diff = daysUntil(checkup.dueOn);
-        if (diff == null || diff > 30 || diff < -30) return;
+        if (diff == null) return;
         addItem({
           id: 'health-checkup-' + child.id + '-' + checkup.title,
           type: 'health',
@@ -563,14 +552,16 @@
           meta: '儿保体检' + (checkup.items ? ' · ' + checkup.items : ''),
           detail: '按 0–6 岁儿童健康管理时间表推算',
           date: checkup.dueOn + 'T09:00',
-          time: checkup.dueOn
+          time: checkup.dueOn,
+          delete: {
+            kind: 'health', healthKind: 'checkup', memberId: child.id,
+            title: checkup.title, dose: null, can: true
+          }
         });
       });
     });
 
     const pinned = readPinned();
-    const hidden = readHidden();
-    state.items = state.items.filter(function (item) { return !hidden[itemHiddenKey(item)]; });
     state.items.forEach(function (item) { item.pinned = pinned.has(item.id); });
     // 已逾期优先；同组内手动置顶优先，再按倒计时。
     state.items.sort(function (a, b) {
@@ -614,12 +605,16 @@
     return '<strong>' + esc(relativeText(item.diff)) + '</strong> · ' + esc(dateText) + (clock ? ' ' + clock : '');
   }
 
-  function swipeWrapHTML(item, inner) {
+  function dailySwipeHTML(item, inner) {
     const pinLabel = item.pinned ? '取消置顶' : '置顶';
-    return '<div class="swipe" data-swipe-id="' + esc(item.id) + '" data-swipe-key="' + esc(itemHiddenKey(item)) + '">' +
+    const canDelete = !!(item.delete && item.delete.can);
+    const width = canDelete ? 128 : 64;
+    const deleteBtn = canDelete
+      ? '<button class="swipe-btn is-delete" type="button" data-swipe-delete>删除</button>'
+      : '';
+    return '<div class="swipe" data-swipe-id="' + esc(item.id) + '" data-swipe-width="' + width + '">' +
       '<div class="swipe-actions">' +
-        '<button class="swipe-btn is-pin" type="button" data-swipe-pin>' + pinLabel + '</button>' +
-        '<button class="swipe-btn is-delete" type="button" data-swipe-delete>删除</button>' +
+        '<button class="swipe-btn is-pin" type="button" data-swipe-pin>' + pinLabel + '</button>' + deleteBtn +
       '</div>' +
       '<div class="swipe-content">' + inner + '</div>' +
     '</div>';
@@ -648,7 +643,7 @@
         bottom +
       '</div>' +
     '</article>';
-    return swipeWrapHTML(item, inner);
+    return inner;
   }
 
   function itemsHTML(items, emptyText) {
@@ -666,7 +661,7 @@
       '<span class="summary-main"><strong>' + pinMark + esc(item.title) + '</strong><small>' + timeText + '</small></span>' +
       (canEdit ? '<button class="item-edit" type="button" data-edit-id="' + esc(item.id) + '">改时间</button>' : '') +
     '</div>';
-    return swipeWrapHTML(item, inner);
+    return dailySwipeHTML(item, inner);
   }
 
   function renderSections() {
@@ -714,7 +709,6 @@
     $('#lastUpdated').textContent = state.lastUpdated ? '更新于 ' + formatClock(state.lastUpdated.toISOString()) : '';
     $('#summary').innerHTML = summaryHTML();
     renderSections();
-    updateRestoreButton();
   }
 
   /* ---------- 数据加载 ---------- */
@@ -1017,14 +1011,6 @@
 
   /* ---------- 置顶 / 移除 / 右滑 ---------- */
 
-  function updateRestoreButton() {
-    const btn = $('#restoreHidden');
-    if (!btn) return;
-    const count = Object.keys(readHidden()).length;
-    btn.hidden = !count;
-    btn.textContent = '恢复已隐藏的提醒' + (count ? '（' + count + '）' : '');
-  }
-
   function setPinned(id) {
     const pinned = readPinned();
     if (pinned.has(id)) pinned.delete(id);
@@ -1035,21 +1021,39 @@
     toast(pinned.has(id) ? '已置顶' : '已取消置顶');
   }
 
-  function hideItem(key) {
-    if (!key) return;
-    const hidden = readHidden();
-    hidden[key] = true;
-    writeHidden(hidden);
-    buildItems();
-    render();
-    toast('已从看板移除，原始资料未删除');
-  }
-
-  function restoreHiddenItems() {
-    try { localStorage.removeItem(HIDDEN_KEY); } catch (err) { /* noop */ }
-    buildItems();
-    render();
-    toast('已恢复隐藏的提醒');
+  async function deleteDaily(itemId) {
+    const item = state.items.find(function (x) { return x.id === itemId; });
+    if (!item || !item.delete || !item.delete.can) return;
+    const d = item.delete;
+    try {
+      if (d.kind === 'health') {
+        const result = await state.client.from('child_health_dismissals').insert({
+          family_id: state.access.family_id,
+          member_id: d.memberId,
+          kind: d.healthKind,
+          title: d.title,
+          dose: d.dose,
+          created_by: state.user.id
+        });
+        if (result.error && !/duplicate|unique/i.test(result.error.message || '')) throw result.error;
+      } else if (d.kind === 'note') {
+        const result = await state.client.from('notes').update({
+          remind_at: null,
+          remind_repeat: 'none',
+          remind_until: null
+        }).eq('id', d.id);
+        if (result.error) throw result.error;
+      } else if (d.kind === 'asset') {
+        const result = await state.client.from('assets').update({ expires_on: null }).eq('id', d.id);
+        if (result.error) throw result.error;
+      } else {
+        return;
+      }
+      toast('已删除提醒');
+      await loadData();
+    } catch (err) {
+      toast(friendlyError(err), true);
+    }
   }
 
   function closeSwipe(wrap) {
@@ -1077,15 +1081,34 @@
       return;
     }
     const touch = event.touches[0];
+    const itemId = wrap.getAttribute('data-swipe-id');
     swipeState = {
       wrap: wrap,
       content: wrap.querySelector('.swipe-content'),
+      width: Number(wrap.getAttribute('data-swipe-width')) || 128,
       x: touch.clientX,
       y: touch.clientY,
       dx: 0,
       opened: wrap.classList.contains('is-open'),
-      horizontal: false
+      horizontal: false,
+      longPress: null
     };
+    const item = itemId ? state.items.find(function (x) { return x.id === itemId; }) : null;
+    if (wrap.closest('#listSummary') && item && item.delete && item.delete.can) {
+      swipeState.longPress = window.setTimeout(function () {
+        if (!swipeState || swipeState.horizontal) return;
+        ignoreClickUntil = Date.now() + 400;
+        swipeState = null;
+        deleteDaily(itemId);
+      }, 650);
+    }
+  }
+
+  function clearLongPress() {
+    if (swipeState && swipeState.longPress) {
+      clearTimeout(swipeState.longPress);
+      swipeState.longPress = null;
+    }
   }
 
   function onSwipeMove(event) {
@@ -1094,12 +1117,13 @@
     const dx = touch.clientX - swipeState.x;
     const dy = touch.clientY - swipeState.y;
     swipeState.dx = dx;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) clearLongPress();
     if (Math.abs(dx) > Math.abs(dy) + 4 && Math.abs(dx) > 8) {
       swipeState.horizontal = true;
       swipeState.wrap.classList.add('is-dragging');
       if (event.cancelable) event.preventDefault();
-      const base = swipeState.opened ? 128 : 0;
-      const move = Math.max(0, Math.min(128, base + dx));
+      const base = swipeState.opened ? swipeState.width : 0;
+      const move = Math.max(0, Math.min(swipeState.width, base + dx));
       swipeState.content.style.transition = 'none';
       swipeState.content.style.transform = 'translateX(' + move + 'px)';
     }
@@ -1107,20 +1131,22 @@
 
   function onSwipeEnd() {
     if (!swipeState) return;
+    clearLongPress();
     const wrap = swipeState.wrap;
     const content = swipeState.content;
     const opened = swipeState.opened;
     const dx = swipeState.dx;
     const horizontal = swipeState.horizontal;
+    const width = swipeState.width;
     wrap.classList.remove('is-dragging');
     if (horizontal) ignoreClickUntil = Date.now() + 200;
-    const final = Math.max(0, Math.min(128, (opened ? 128 : 0) + dx));
-    const shouldOpen = horizontal ? final > 60 : opened;
+    const final = Math.max(0, Math.min(width, (opened ? width : 0) + dx));
+    const shouldOpen = horizontal ? final > width * 0.45 : opened;
     closeOtherSwipes(wrap);
     wrap.classList.toggle('is-open', shouldOpen);
     if (content) {
       content.style.transition = 'transform 0.2s ease';
-      content.style.transform = 'translateX(' + (shouldOpen ? 128 : 0) + 'px)';
+      content.style.transform = 'translateX(' + (shouldOpen ? width : 0) + 'px)';
     }
     swipeState = null;
   }
@@ -1169,7 +1195,7 @@
       const pinBtn = event.target.closest('[data-swipe-pin]');
       if (pinBtn) { setPinned(pinBtn.closest('.swipe').getAttribute('data-swipe-id')); return; }
       const delBtn = event.target.closest('[data-swipe-delete]');
-      if (delBtn) { hideItem(delBtn.closest('.swipe').getAttribute('data-swipe-key')); return; }
+      if (delBtn) { deleteDaily(delBtn.closest('.swipe').getAttribute('data-swipe-id')); return; }
       if (Date.now() < ignoreClickUntil) { ignoreClickUntil = 0; return; }
       const openSwipe = event.target.closest('.swipe.is-open');
       if (openSwipe) { closeSwipe(openSwipe); return; }
@@ -1181,7 +1207,7 @@
     $('#board').addEventListener('touchmove', onSwipeMove, { passive: false });
     $('#board').addEventListener('touchend', onSwipeEnd);
     $('#board').addEventListener('touchcancel', onSwipeEnd);
-    $('#restoreHidden').addEventListener('click', restoreHiddenItems);
+    $('#listSummary').addEventListener('contextmenu', function (event) { event.preventDefault(); });
 
     $('#editorClose').addEventListener('click', closeEditor);
     $('#editorCancel').addEventListener('click', closeEditor);

@@ -625,14 +625,15 @@
     $('#assetsCount').textContent = assets.length + ' 项';
     $('#birthdaysCount').textContent = birthdays.length + ' 项';
 
-    const overdue = state.items.filter(function (item) { return item.diff < 0; }).length;
-    $('#summaryHint').textContent = state.items.length
-      ? '共 ' + state.items.length + ' 条提醒，其中 ' + overdue + ' 条已逾期；点「改时间」可直接修改。'
-      : '暂无提醒。';
-    $('#listSummary').innerHTML = state.items.length
-      ? state.items.map(summaryRowHTML).join('')
-      : '<div class="section-empty">暂无提醒</div>';
-    $('#summaryCount').textContent = state.items.length + ' 项';
+    const daily = state.items.filter(function (item) { return item.diff <= 0; });
+    const overdue = daily.filter(function (item) { return item.diff < 0; }).length;
+    $('#summaryHint').textContent = daily.length
+      ? '今天要处理 ' + daily.length + ' 条，其中 ' + overdue + ' 条已逾期；点「改时间」可直接修改。'
+      : '今天没有到期的提醒；未来安排见下面三个列表。';
+    $('#listSummary').innerHTML = daily.length
+      ? daily.map(summaryRowHTML).join('')
+      : '<div class="section-empty">今天没有到期的提醒</div>';
+    $('#summaryCount').textContent = daily.length + ' 项';
   }
 
   function setBoardMessage(text, isError) {

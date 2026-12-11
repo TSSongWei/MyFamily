@@ -54,6 +54,15 @@
       <section id="summary" class="summary" aria-label="提醒概览"></section>
       <p id="boardMsg" class="board-msg" hidden></p>
 
+      <details class="board-section" data-section="daily" open>
+        <summary class="section-head">
+          <h2 id="summaryTitle">每日提醒内容</h2>
+          <span class="section-meta"><span id="summaryCount" class="section-count"></span><span class="section-chevron" aria-hidden="true">⌄</span></span>
+        </summary>
+        <p id="summaryHint" class="summary-hint"></p>
+        <div id="listSummary" class="summary-list"></div>
+      </details>
+
       <details class="board-section" data-section="growth" open>
         <summary class="section-head">
           <h2 id="growthTitle">成长与记事</h2>
@@ -76,15 +85,6 @@
           <span class="section-meta"><span id="birthdaysCount" class="section-count"></span><span class="section-chevron" aria-hidden="true">⌄</span></span>
         </summary>
         <div id="listBirthdays" class="list"></div>
-      </details>
-
-      <details class="board-section" data-section="summary" open>
-        <summary class="section-head">
-          <h2 id="summaryTitle">全部汇总</h2>
-          <span class="section-meta"><span id="summaryCount" class="section-count"></span><span class="section-chevron" aria-hidden="true">⌄</span></span>
-        </summary>
-        <p id="summaryHint" class="summary-hint"></p>
-        <div id="listSummary" class="summary-list"></div>
       </details>
 
       <p class="list-note">看板只显示已逾期和近期的提醒；更远的提醒请打开完整应用查看。</p>

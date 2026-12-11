@@ -383,7 +383,6 @@ p, h1, h2, h3 { margin: 0; }
   letter-spacing: 0.02em;
 }
 .swipe-btn.is-pin { background: var(--green-2); }
-.swipe-btn.is-done { background: var(--accent-deep); }
 .swipe-btn.is-delete { background: var(--red); }
 .swipe.is-open .swipe-content { box-shadow: 0 10px 26px -22px rgba(31, 41, 34, 0.5); }
 .pin-mark {

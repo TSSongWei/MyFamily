@@ -1272,7 +1272,7 @@
   }
 
   function initSectionState() {
-    $$('.board-section').forEach(function (section) {
+    $$('details.board-section').forEach(function (section) {
       const key = 'fv_board_sections_v2_' + (section.getAttribute('data-section') || '');
       let collapsed = false;
       try { collapsed = localStorage.getItem(key) === '1'; } catch (err) { /* noop */ }

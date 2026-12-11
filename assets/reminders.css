@@ -219,6 +219,7 @@ p, h1, h2, h3 { margin: 0; }
 .section-meta { display: inline-flex; align-items: center; gap: 6px; }
 .section-count { color: var(--faint); font-size: 9px; }
 .section-chevron { color: var(--faint); font-size: 12px; line-height: 1; transition: transform 0.2s; }
+.section-head--static { cursor: default; }
 .board-section[open] .section-head { margin-bottom: 8px; }
 .board-section[data-section="growth"] > .section-head,
 .board-section[data-section="assets"] > .section-head,

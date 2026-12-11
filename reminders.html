@@ -54,14 +54,14 @@
       <section id="summary" class="summary" aria-label="提醒概览"></section>
       <p id="boardMsg" class="board-msg" hidden></p>
 
-      <details class="board-section" data-section="daily" open>
-        <summary class="section-head">
+      <section class="board-section daily-section" aria-labelledby="summaryTitle">
+        <div class="section-head section-head--static">
           <h2 id="summaryTitle">每日提醒内容</h2>
-          <span class="section-meta"><span id="summaryCount" class="section-count"></span><span class="section-chevron" aria-hidden="true">⌄</span></span>
-        </summary>
+          <span class="section-meta"><span id="summaryCount" class="section-count"></span></span>
+        </div>
         <p id="summaryHint" class="summary-hint"></p>
         <div id="listSummary" class="summary-list"></div>
-      </details>
+      </section>
 
       <details class="board-section" data-section="growth">
         <summary class="section-head">

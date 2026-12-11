@@ -52,13 +52,40 @@
 
     <main class="board-main">
       <section id="summary" class="summary" aria-label="提醒概览"></section>
-      <section id="list" class="list" aria-live="polite"></section>
+      <p id="boardMsg" class="board-msg" hidden></p>
+
+      <details class="board-section" data-section="growth" open>
+        <summary class="section-head">
+          <h2 id="growthTitle">成长与记事</h2>
+          <span class="section-meta"><span id="growthCount" class="section-count"></span><span class="section-chevron" aria-hidden="true">⌄</span></span>
+        </summary>
+        <div id="listGrowth" class="list"></div>
+      </details>
+
+      <details class="board-section" data-section="assets" open>
+        <summary class="section-head">
+          <h2 id="assetsTitle">文件到期</h2>
+          <span class="section-meta"><span id="assetsCount" class="section-count"></span><span class="section-chevron" aria-hidden="true">⌄</span></span>
+        </summary>
+        <div id="listAssets" class="list"></div>
+      </details>
+
+      <details class="board-section" data-section="birthdays" open>
+        <summary class="section-head">
+          <h2 id="birthdaysTitle">生日</h2>
+          <span class="section-meta"><span id="birthdaysCount" class="section-count"></span><span class="section-chevron" aria-hidden="true">⌄</span></span>
+        </summary>
+        <div id="listBirthdays" class="list"></div>
+      </details>
+
       <p class="list-note">看板只显示已逾期和近期的提醒；更远的提醒请打开完整应用查看。</p>
       <footer class="board-foot">
         <a class="foot-link" href="./">打开完整家序应用 →</a>
         <span>微信推送在完整应用里配置</span>
       </footer>
     </main>
+
+    <button id="addNoteBtn" class="fab" type="button" aria-label="新增记事">+</button>
 
     <div id="editor" class="editor-layer" hidden>
       <section class="editor-card" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
@@ -71,6 +98,23 @@
         <div class="editor-actions">
           <button id="editorCancel" type="button">取消</button>
           <button id="editorSave" class="is-primary" type="button">保存</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="noteEditor" class="editor-layer" hidden>
+      <section class="editor-card" role="dialog" aria-modal="true" aria-labelledby="noteEditorTitle">
+        <div class="editor-head">
+          <strong id="noteEditorTitle">新增记事</strong>
+          <button id="noteEditorClose" class="editor-close" type="button" aria-label="关闭">关闭</button>
+        </div>
+        <label class="editor-field"><span>标题</span><input id="noteTitle" type="text" maxlength="160" placeholder="例如：小满的疫苗本复印件要交" /></label>
+        <label class="editor-field"><span>内容（可选）</span><textarea id="noteContent" rows="3" placeholder="要记住的事"></textarea></label>
+        <label class="editor-field"><span>提醒时间（可选）</span><input id="noteRemind" type="datetime-local" /></label>
+        <p class="editor-hint">留空提醒时间只保存记事，不会进入这个看板；保存后可在完整应用里继续编辑。</p>
+        <div class="editor-actions">
+          <button id="noteCancel" type="button">取消</button>
+          <button id="noteSave" class="is-primary" type="button">保存</button>
         </div>
       </section>
     </div>

@@ -567,13 +567,6 @@
     }).join('');
   }
 
-  function groupLabel(item) {
-    if (item.diff < 0) return '已逾期';
-    if (item.diff === 0) return '今天';
-    if (item.diff <= 7) return '未来 7 天';
-    if (item.diff <= 30) return '未来 30 天';
-    return '更晚';
-  }
 
   function itemTimeHTML(item) {
     const dateText = formatMonthDay(item.time || item.date);
@@ -605,32 +598,40 @@
     '</article>';
   }
 
-  function listHTML() {
-    const items = state.items;
-    if (!items.length) {
-      return '<div class="empty"><strong>这段时间没有提醒</strong><span>逾期与近期 60 天内的提醒会显示在这里。</span></div>';
-    }
-    let html = '';
-    let group = '';
-    items.forEach(function (item) {
-      const nextGroup = groupLabel(item);
-      if (nextGroup !== group) {
-        group = nextGroup;
-        html += '<div class="day-label">' + group + '</div>';
-      }
-      html += itemHTML(item);
-    });
-    return html;
+  function itemsHTML(items, emptyText) {
+    if (!items.length) return '<div class="section-empty">' + esc(emptyText) + '</div>';
+    return items.map(itemHTML).join('');
+  }
+
+  function renderSections() {
+    const growth = state.items.filter(function (item) { return item.type === 'note' || item.type === 'health'; });
+    const assets = state.items.filter(function (item) { return item.type === 'asset'; });
+    const birthdays = state.items.filter(function (item) { return item.type === 'birthday'; });
+    $('#listGrowth').innerHTML = itemsHTML(growth, '近期没有成长或记事提醒');
+    $('#listAssets').innerHTML = itemsHTML(assets, '暂无近期到期的文件');
+    $('#listBirthdays').innerHTML = itemsHTML(birthdays, '近 30 天没有生日');
+    $('#growthCount').textContent = growth.length + ' 项';
+    $('#assetsCount').textContent = assets.length + ' 项';
+    $('#birthdaysCount').textContent = birthdays.length + ' 项';
+  }
+
+  function setBoardMessage(text, isError) {
+    const el = $('#boardMsg');
+    if (!el) return;
+    el.textContent = text || '';
+    el.hidden = !text;
+    el.classList.toggle('is-error', !!isError);
   }
 
   function render() {
     if (!state.access) return;
+    setBoardMessage('');
     $('#familyName').textContent = (state.access.families && state.access.families.name) || '家庭提醒';
     const now = new Date();
     $('#todayText').textContent = (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · ' + weekdayText(now);
     $('#lastUpdated').textContent = state.lastUpdated ? '更新于 ' + formatClock(state.lastUpdated.toISOString()) : '';
     $('#summary').innerHTML = summaryHTML();
-    $('#list').innerHTML = listHTML();
+    renderSections();
   }
 
   /* ---------- 数据加载 ---------- */
@@ -660,7 +661,7 @@
     state.loading = true;
     try {
     const familyId = state.access.family_id;
-    $('#list').innerHTML = '<div class="empty"><strong>正在读取提醒…</strong><span>请稍候</span></div>';
+    setBoardMessage('正在读取提醒…');
 
     const results = await Promise.all([
       state.client.from('family_members').select('*').eq('family_id', familyId).order('sort_order'),
@@ -759,6 +760,78 @@
     }
   }
 
+
+  /* ---------- 新增记事 ---------- */
+
+  function toLocalInputValueForNote(date) {
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+      'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  function defaultRemindValue() {
+    const tomorrow = new Date(Date.now() + DAY);
+    tomorrow.setHours(9, 0, 0, 0);
+    return toLocalInputValueForNote(tomorrow);
+  }
+
+  function openNoteEditor() {
+    $('#noteTitle').value = '';
+    $('#noteContent').value = '';
+    $('#noteRemind').value = defaultRemindValue();
+    $('#noteEditor').hidden = false;
+    setTimeout(function () { $('#noteTitle').focus(); }, 40);
+  }
+
+  function closeNoteEditor() {
+    $('#noteEditor').hidden = true;
+  }
+
+  function textToHtml(text) {
+    const value = String(text || '').trim();
+    if (!value) return '';
+    return value.split(/\n{2,}/).map(function (part) {
+      return '<p>' + esc(part).replace(/\n/g, '<br>') + '</p>';
+    }).join('');
+  }
+
+  async function saveNote() {
+    const title = $('#noteTitle').value.trim();
+    if (!title) { toast('请填写标题'); $('#noteTitle').focus(); return; }
+    const content = $('#noteContent').value;
+    const remindValue = $('#noteRemind').value;
+    let remindAt = null;
+    if (remindValue) {
+      const date = new Date(remindValue);
+      if (isNaN(date.getTime())) { toast('提醒时间格式不对'); return; }
+      remindAt = date.toISOString();
+    }
+    const btn = $('#noteSave');
+    btn.disabled = true; btn.textContent = '保存中…';
+    try {
+      const result = await state.client.from('notes').insert({
+        family_id: state.access.family_id,
+        created_by: state.user.id,
+        title: title.slice(0, 160),
+        content_html: textToHtml(content),
+        tags: [],
+        important: false,
+        pinned: false,
+        remind_at: remindAt,
+        remind_repeat: 'none',
+        remind_until: null,
+        remind_offsets: [0]
+      });
+      if (result.error) throw result.error;
+      closeNoteEditor();
+      toast(remindAt ? '记事已保存，并加入提醒' : '记事已保存（未设置提醒）');
+      await loadData();
+    } catch (err) {
+      toast(friendlyError(err), true);
+    } finally {
+      btn.disabled = false; btn.textContent = '保存';
+    }
+  }
+
   /* ---------- 登录 / 启动 ---------- */
 
   function friendlyError(err) {
@@ -785,12 +858,12 @@
     try {
       state.access = await getAccess(user.id);
       if (!state.access) {
-        $('#list').innerHTML = '<div class="empty"><strong>还没有加入家庭</strong><span>请先打开完整家序应用完成家庭初始化。</span></div>';
+        setBoardMessage('还没有加入家庭。请先打开完整家序应用完成家庭初始化。', true);
         return;
       }
       await loadData();
     } catch (err) {
-      $('#list').innerHTML = '<div class="empty"><strong>读取提醒失败</strong><span>' + esc(friendlyError(err)) + '</span></div>';
+      setBoardMessage('读取提醒失败：' + friendlyError(err), true);
       toast(friendlyError(err), true);
     }
   }
@@ -841,11 +914,11 @@
 
     $('#refreshBtn').addEventListener('click', function () {
       $('#refreshBtn').textContent = '…';
-      loadData().catch(function (err) { toast(friendlyError(err), true); })
+      loadData().catch(function (err) { setBoardMessage('刷新失败：' + friendlyError(err), true); toast(friendlyError(err), true); })
         .finally(function () { $('#refreshBtn').textContent = '↻'; });
     });
 
-    $('#list').addEventListener('click', function (event) {
+    $('#board').addEventListener('click', function (event) {
       const btn = event.target.closest('[data-edit-id]');
       if (btn) openEditor(btn.getAttribute('data-edit-id'));
     });
@@ -855,6 +928,14 @@
     $('#editorSave').addEventListener('click', saveEditor);
     $('#editor').addEventListener('click', function (event) {
       if (event.target === this) closeEditor();
+    });
+
+    $('#addNoteBtn').addEventListener('click', openNoteEditor);
+    $('#noteEditorClose').addEventListener('click', closeNoteEditor);
+    $('#noteCancel').addEventListener('click', closeNoteEditor);
+    $('#noteSave').addEventListener('click', saveNote);
+    $('#noteEditor').addEventListener('click', function (event) {
+      if (event.target === this) closeNoteEditor();
     });
 
     document.addEventListener('visibilitychange', function () {
@@ -918,6 +999,18 @@
     render();
   }
 
+  function initSectionState() {
+    $$('.board-section').forEach(function (section) {
+      const key = 'fv_board_collapsed_' + (section.getAttribute('data-section') || '');
+      let collapsed = false;
+      try { collapsed = localStorage.getItem(key) === '1'; } catch (err) { /* noop */ }
+      if (collapsed) section.open = false;
+      section.addEventListener('toggle', function () {
+        try { localStorage.setItem(key, section.open ? '0' : '1'); } catch (err) { /* noop */ }
+      });
+    });
+  }
+
   async function boot() {
     if (!window.supabase || typeof window.supabase.createClient !== 'function') {
       showLogin('Supabase SDK 没有加载，请刷新页面');
@@ -927,6 +1020,7 @@
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
     bindEvents();
+    initSectionState();
     if (LOCAL_DEV && new URLSearchParams(location.search).get('demo') === '1') {
       loadDemo();
       return;

@@ -133,7 +133,7 @@ p, h1, h2, h3 { margin: 0; }
 
 /* ---------- 看板 ---------- */
 
-.board { position: relative; z-index: 1; min-height: 100vh; padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
+.board { position: relative; z-index: 1; min-height: 100vh; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
 .board-head {
   position: sticky;
   top: 0;
@@ -184,6 +184,8 @@ p, h1, h2, h3 { margin: 0; }
 
 /* ---------- 概览 ---------- */
 
+.board-msg { margin: 10px 2px 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
+.board-msg.is-error { color: var(--red); }
 .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
 .summary-card {
   padding: 10px 8px;
@@ -198,6 +200,38 @@ p, h1, h2, h3 { margin: 0; }
 .summary-card.is-red strong { color: var(--red); }
 .summary-card.is-amber strong { color: var(--accent-deep); }
 .summary-card.is-green strong { color: var(--green-2); }
+
+/* ---------- 三个小列表 ---------- */
+
+.board-section { margin-top: 16px; }
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.section-head::-webkit-details-marker { display: none; }
+.section-head h2 { font-family: var(--font-serif); font-size: 17px; font-weight: 600; letter-spacing: 0.02em; }
+.section-meta { display: inline-flex; align-items: center; gap: 6px; }
+.section-count { color: var(--faint); font-size: 9px; }
+.section-chevron { color: var(--faint); font-size: 12px; line-height: 1; transition: transform 0.2s; }
+.board-section[open] .section-head { margin-bottom: 8px; }
+.board-section[open] .section-chevron { transform: rotate(180deg); }
+.section-head:focus-visible { outline: 2px solid var(--green-2); outline-offset: 3px; border-radius: 8px; }
+.board-section .list { margin-top: 0; }
+.section-empty {
+  padding: 18px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--faint);
+  background: rgba(255, 252, 246, 0.45);
+  font-size: 10px;
+  text-align: center;
+}
 
 /* ---------- 列表 ---------- */
 
@@ -301,6 +335,8 @@ p, h1, h2, h3 { margin: 0; }
 .editor-card {
   width: 100%;
   max-width: 520px;
+  max-height: 92vh;
+  overflow-y: auto;
   padding: 18px 18px calc(16px + env(safe-area-inset-bottom));
   border-radius: 20px 20px 0 0;
   background: var(--surface);
@@ -321,6 +357,20 @@ p, h1, h2, h3 { margin: 0; }
   font-size: 15px;
 }
 .editor-field input:focus { border-color: var(--green-2); box-shadow: 0 0 0 3px rgba(36, 72, 58, 0.12); }
+.editor-field textarea {
+  min-height: 76px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  outline: 0;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.editor-field textarea:focus { border-color: var(--green-2); box-shadow: 0 0 0 3px rgba(36, 72, 58, 0.12); }
 .editor-hint { min-height: 16px; margin-top: 8px; color: var(--faint); font-size: 9px; line-height: 1.6; }
 .editor-actions { display: flex; gap: 8px; margin-top: 12px; }
 .editor-actions button {
@@ -340,10 +390,30 @@ p, h1, h2, h3 { margin: 0; }
 
 .board-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 0 8px; color: var(--faint); font-size: 9px; text-align: center; }
 .foot-link { color: var(--green-2); font-weight: 600; }
+.fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 45;
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 50%;
+  color: #f8f4ea;
+  background: var(--green);
+  box-shadow: 0 14px 30px -12px rgba(30, 62, 49, 0.8);
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+.fab:active { transform: scale(0.94); }
+
 .toast {
   position: fixed;
   right: 14px;
-  bottom: calc(18px + env(safe-area-inset-bottom));
+  bottom: calc(82px + env(safe-area-inset-bottom));
   left: 14px;
   z-index: 50;
   max-width: 420px;
